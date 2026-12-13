@@ -1,6 +1,6 @@
 'use client';
 
-import { TextField, InputAdornment, Box, Avatar, Typography, CircularProgress, Chip, Skeleton } from "@mui/material";
+import { TextField, Box, Avatar, Typography, CircularProgress, Chip, Skeleton, Tooltip } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -218,11 +218,14 @@ export default function CustomSearchDropdown() {
                       ) : null}
                     </Box>
 
+                    <Tooltip title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`}>
                     <Box 
                       sx={{ display: { xs: 'none', md: 'flex' }, gap: 1, textAlign: 'center', flexShrink: 0, backgroundColor: obtenerColorEmocionalOrfeo(option.eco, option.transgresion, option.katarsis) }} 
                       className="mx-auto rounded-lg shadow-lg p-4 bg-opacity-60"
                     >
+                      
                     </Box>
+                     </Tooltip>
                   </Box>
                 ))}
 

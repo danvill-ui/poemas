@@ -53,9 +53,8 @@ export default function Poema({ poema, relacionados }) {
             <li key={index} className={'grid-col-3 border border-bold flex p-3 shadow-lg rounded-lg bg-gold/10 '}>
               <div className={'mx-auto'}> 
                 <Link href={`/poema/${el.poema_id}`} className={'text-serif uppercase text-gold text-center flex flex-col'}>
-                  <img src={el.autor_imagen} style={{width: 30, height: 30}} className={'mx-auto my-2'} alt={el.autor_nombre} />
+                  {el.autor_imagen?<img src={el.autor_imagen} style={{width: 50, height: 50,borderRadius:'100%'}} className={'mx-auto my-2'} alt={el.autor_nombre} />: <div style={{width: 50, height: 50}} className={'mx-auto my-2'}/>}
                   <b>{el.autor_nombre}</b>
-                  <i className="ph ph-star-four my-2 text-2xl"></i> 
                   {el.titulo_poema}
                 </Link>
               </div>
