@@ -89,11 +89,11 @@ function TarjetaPoemaEmocional({ eco = 0, transgresion = 0, katarsis = 0, titulo
           
           <div className="grid grid-cols-4 md:grid-cols-2 container">
              <div>
-           <img src='/img/orpheo.svg' style={{maxWidth:'50px' }}/>
+           <img src='/img/orpheo.svg' style={{opacity:.1}}/>
           </div>
-          <div>
+          <div className=' my-auto items-center column'>
  {/* Barra Eco */}
-            <div className="flex items-center gap-3 w-50">
+            <div className="flex items-center gap-3 me-4 w-100">
               <span className="w-28 flex items-center gap-1.5 font-medium">
                 <span className="icon icon-eco text-orfeo-eco" /> Eco:
               </span>

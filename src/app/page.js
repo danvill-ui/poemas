@@ -34,9 +34,8 @@ export default function HomePage() {
 
   return <>
   <PresentacionOrfeo/>
-  <Numeros/>
 
-    
+      <hr/>
 
     <section className={'bg-white text-onyx py-4 shadow-lg'}>
 
