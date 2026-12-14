@@ -24,15 +24,14 @@
 .estrofa{
     line-height:200%
 }
-
+@media (min-width: 767px) {
 .estrofa  >div:first-child >span:first-child::first-letter {
     display: inline-block;
     color:var(--color-gold);
     position:relative;
     text-transform:uppercase;
     font-size: 150%;
-
     font-family:"serif";
     float: left;
     margin-right: 0.1rem;
-}
+}}

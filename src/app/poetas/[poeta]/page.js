@@ -9,7 +9,7 @@ import Tooltip from "@mui/material/Tooltip";
 function generarSchemaPoema({ poemasData, poetaData, slug }) {
   //const p = poemaData?.poema || poemaData || {};
  // const titulo = (p.titulo || "Poeta").trim();
- const BASE_URL = "https://orfeo.io";
+  const BASE_URL = "https://orfeo.io";
   const urlCanonica = `${BASE_URL}/poetas/${slug}`;
   //const textoCompleto = extraerTextoPoema(poemaData, p);
   //const keywords = extraerKeywords(p.temas_clave);
