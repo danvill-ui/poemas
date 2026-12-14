@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
+import { CircularProgress } from "@mui/material";
 import Link from 'next/link';
 import obtenerColorEmocionalPersonalizado from '@/components/functions/poemColor';
+import Tooltip from "@mui/material/Tooltip";
 
 export default function AutoresPorLetra() {
   const [letraSeleccionada, setLetraSeleccionada] = useState('A');
@@ -101,7 +103,7 @@ export default function AutoresPorLetra() {
       {/* Resultados de la búsqueda */}
       <div>
         {loading && (
-          <p className="text-center text-gray-500 py-6">Buscando autores...</p>
+          <p className="text-center text-gray-500 py-6"> <CircularProgress/></p>
         )}
 
         {!loading && (letraSeleccionada || busquedaTexto) && autores.length === 0 && (
@@ -120,10 +122,13 @@ export default function AutoresPorLetra() {
                 className="border border-gold/30 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow bg-gold/5 flex flex-col items-center text-center gap-3 flex-shrink-0 sm:flex-shrink w-[40vw] sm:w-auto snap-start relative"
               >
                 {/* Indicador de color emocional (absoluto en la esquina superior izquierda o integrado) */}
-                <span 
-                  className="absolute top-3 left-3 w-3 h-3 rounded-full" 
-                  style={{ backgroundColor: obtenerColorEmocionalPersonalizado(autor.media_eco, autor.media_transgresion, autor.media_katarsis) }}
-                />
+                
+                <Tooltip title={ <>Resumen del autor :  <br/> eco: {Math.round(autor.media_eco)} | transgresión: {Math.round(autor.media_transgresion)} | katarsis: {Math.round(autor.media_katarsis)}</>} arrow>
+                  <span 
+                    className="absolute top-3 left-3 w-3 h-3 rounded-full" 
+                    style={{ backgroundColor: obtenerColorEmocionalPersonalizado(autor.media_eco, autor.media_transgresion, autor.media_katarsis) }}
+                  />
+                </Tooltip>
 
                 {autor.imagen_url && (
                   <img 
@@ -142,7 +147,7 @@ export default function AutoresPorLetra() {
               </Link>
             ))}
           </div>
-        ): <div>Cargando Poetas... </div>}
+        ): null}
       </div>
     </div>
   );

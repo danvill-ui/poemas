@@ -71,6 +71,7 @@ const searchSlice = createSlice({
       }
       state.page = 1;
       state.loading = true;
+      state.totalCount = null;
 
       if (state.selectedTemas.length > 0) {
         state.open = true;
@@ -81,6 +82,7 @@ const searchSlice = createSlice({
       state.selectedTemas = action.payload;
       state.page = 1;
       state.loading = true;
+      state.totalCount = null;
     },
     setOpen: (state, action) => {
       state.open = action.payload;

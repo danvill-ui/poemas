@@ -11,18 +11,16 @@ import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmoci
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
   const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy, activeButton } = useSelector((state) => state.search);
-
   const router = useRouter();
   const inputRef = useRef(null);
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
 
-  console.log('open:', open, 'selectedTemas:', selectedTemas, 'query:', query, 'page:', page, 'hasMore:', hasMore,'activeButton:', activeButton);
+  console.log('open:', open, 'selectedTemas:', selectedTemas, 'query:', query, 'page:', page, 'hasMore:', hasMore,'activeButton:', activeButton,'totalCount:', totalCount, 'loading:', loading);
   // 💡 Búsqueda explícita solo cuando cambia la página (Scroll Infinito)
   useEffect(() => {
     if (page > 1) {
-  
       dispatch(fetchPoemas({ page, query, temas: selectedTemas }));
     }
   }, [page, dispatch]);
@@ -59,16 +57,25 @@ if (!hasMore || loading) return;
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
-        dispatch(setOpen(false));
+       // dispatch(setOpen(false));
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [dispatch]);
 
+  useEffect(() => {
+    if (open && inputRef.current) {
+      if(!loading && !selectedTemas.length && !query.trim()) {
+        dispatch(setOpen(false));
+        dispatch(fetchPoemas({ page: 1}));
+      }
+    }
+  }, [open]);
+
   return (
     <div className="container w-full relative" ref={containerRef}>
-      
+  
       {selectedTemas.length > 0 && (
         <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography variant="caption" className="text-gray-500 font-medium">
@@ -118,12 +125,18 @@ if (!hasMore || loading) return;
         <Box sx={{ position: 'absolute', left: 0, right: 0, zIndex: 1300, borderRadius: '12px', overflow: 'hidden', boxShadow: 3, backgroundColor: '#ffffff', mt: 0.5 }}>
           <Box sx={{ px: 2, py: 1.5, backgroundColor: '#f8f9fa', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 2 }}>
             <Typography variant="caption" className="font-semibold text-gray-600 uppercase tracking-wider flex items-center gap-2">
-              Resultados {selectedTemas.length > 0 && `(${selectedTemas.length} tema${selectedTemas.length > 1 ? 's' : ''})`}
+              Poemas {selectedTemas.length > 0 && `(${selectedTemas.length} tema${selectedTemas.length > 1 ? 's' : ''})`}
           
             </Typography>
-            <Typography variant="caption" className="font-bold text-gold bg-gold/10 px-2.5 py-1 rounded-full">
-           {`${options.length} / ${totalCount}`}
-            </Typography>
+          <Typography
+  component="span"
+  variant="caption"
+  className="inline-flex items-center gap-1 font-bold text-gold bg-gold/10 px-2.5 py-1 rounded-full"
+>
+  {loading ? <CircularProgress size={12} color="inherit" /> : options.length}
+  {' / '}
+  {totalCount ? totalCount : <CircularProgress size={12} color="inherit" />}
+</Typography>
           </Box>
           
           <Box ref={scrollContainerRef} onScroll={handleScroll} sx={{ maxHeight: '300px', overflowY: 'auto' }}>
@@ -213,7 +226,7 @@ if (!hasMore || loading) return;
                       ) : null}
                     </Box>
 
-                    <Tooltip title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`}>
+                    <Tooltip title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`} arrow>
                     <Box 
                       sx={{ display: { xs: 'none', md: 'flex' }, gap: 1, textAlign: 'center', flexShrink: 0, backgroundColor: obtenerColorEmocionalOrfeo(option.eco, option.transgresion, option.katarsis) }} 
                       className="mx-auto rounded-lg shadow-lg p-4 bg-opacity-60"
@@ -228,7 +241,7 @@ if (!hasMore || loading) return;
                   <Box sx={{ p: 2, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5 }}>
                     <CircularProgress size={20} sx={{ color: '#D4AF37' }} />
                     <Typography variant="caption" className="text-gray-500 font-medium">
-                      Cargando más resultados...
+                      Cargando más poemas...
                     </Typography>
                   </Box>
                 )}

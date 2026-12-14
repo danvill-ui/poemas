@@ -1,6 +1,7 @@
 import ContentPoem from "@/app/poema/[poema]/_ContentPoem";
 import PoemChips from "@/components/PoemChips";
 import Link from "next/link";
+import Tooltip from "@mui/material/Tooltip";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 
 // 💡 Función nativa de Next.js para generar el título dinámico en el servidor
@@ -90,10 +91,12 @@ export default async function PagePoem(props) {
       <PoemChips temas={poema.poema?.temas_clave} />
       <header className="flex flex-col items-center justify-center my-4 px-4 py-2 sticky top-0 z-50 bg-white" style={{ top: 'var(--height-header)' }} >
         <div className="flex items-center gap-3 ">
-          <div 
-            className="w-6 h-6 rounded-full shadow-md flex-shrink-0" 
-            style={{ backgroundColor: color }} 
-          ></div>
+          <Tooltip title={`eco: ${poema.poema.eco} | transgresión: ${poema.poema.transgresion} | katarsis: ${poema.poema.katarsis}`} arrow>
+            <div 
+              className="w-6 h-6 rounded-full shadow-md flex-shrink-0" 
+              style={{ backgroundColor: color }} 
+            ></div>
+          </Tooltip>
           <h1 className="text-center text-2xl uppercase font-serif text-gold tracking-[3px] m-0">
             {poema.poema.titulo}
           </h1>

@@ -17,9 +17,6 @@ export default function NavActions() {
   const { open, activeBtn, selectedTema, query } = useSelector((state) => state.search);
 
   const handleClick = (btnId) => {
-    if (open && activeBtn === "search" && btnId === "search" && selectedTema && !query.trim()) {
-      return; 
-    }
 
     if (open && activeBtn === btnId) {
       dispatch(setOpen(false));
@@ -28,19 +25,19 @@ export default function NavActions() {
       dispatch(setOpen(true));
       dispatch(setActiveButton(btnId));
     }
-  };
+}
 
   const reset = () => {
 
     if (open && activeBtn === "search" && selectedTema && !query.trim()) {
-      return;
+     // return;
     }
     dispatch(setOpen(false));
     dispatch(setActiveButton(null));
   };
 
   const handleReset = (event) => {
-    if(selectedTema?.length > 0 && !query.trim()) {
+    if(selectedTema?.length > 0 && !query.trim() && open) {
       reset();
     }
   };
@@ -52,7 +49,7 @@ export default function NavActions() {
   
 
   return (
-    <ClickAwayListener onClickAway={handleReset}>
+    <ClickAwayListener onClickAway={reset}>
       <div className={'relative ms-auto'}>
         {/* Contenedor de botones adaptado a móvil */}
         <nav id={"OrfeoActions"} className="flex items-center gap-1 sm:gap-2">

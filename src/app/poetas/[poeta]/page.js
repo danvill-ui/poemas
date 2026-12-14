@@ -3,6 +3,7 @@ import Link from "next/link";
 import obtenerColorEmocionalPersonalizado from "@/components/functions/poemColor";
 import PoemChips from "@/components/PoemChips";
 import BiografiaPoeta from "./biografia";
+import Tooltip from "@mui/material/Tooltip";
 
 export async function generateMetadata(props) {
   const params = await props.params;
@@ -115,10 +116,12 @@ export default async function PagePoem(props) {
               >
                 <Link href={`/poema/${el.titulo.replaceAll(' ', '-')}-${el.id}`} className="w-full flex flex-col items-center">
                   {/* Círculo superior con el color emocional del poema */}
+                   <Tooltip title={`eco: ${el.eco} | transgresión: ${el.transgresion} | katarsis: ${el.katarsis}`} arrow>
                   <div 
                     className="w-12 h-12 rounded-full shadow-inner my-2 border border-gold/40 flex-shrink-0" 
                     style={{ backgroundColor: colorPoema }}
                   />
+                  </Tooltip>
 
                   <h3 className="font-bold text-onyx font-serif text-sm sm:text-base line-clamp-2 my-2">{el.titulo}</h3>
                   <PoemChips temas={el.temas_clave} />

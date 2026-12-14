@@ -6,6 +6,7 @@ import { Button } from "@mui/material";
 import { getPoetasDestacados } from "./data/poetas";
 import { useEffect, useState } from "react";
 import { getPoemasDestacados } from "./data/poema";
+import CircularProgress from "@mui/material/CircularProgress";
 import Link from "next/link";
 import './video.css'
 import PresentacionOrfeo from "@/components/main/Presentacion";
@@ -64,8 +65,13 @@ export default function HomePage() {
       </ol>
 
     </section>
-    <section className={'bg-onyx text-terracotta py-5 px-3'}>
+    <section className={'bg-onyx text-terracotta py-10 px-3'}>
+
+      <h2 className={'text-center text-3xl font-serif mb-4'}>Autores destacados</h2>
+
       <div className={' flex '}>
+        
+      {poetas.length === 0 && <p className={'text-center text-onyx text-center w-100 mx-auto'}><CircularProgress /></p>}
         <ol className={'grid grid-cols-1 md:grid-cols-4 gap-4'}>
           {poetas.map((el, index) => {
             if (!el.imagen_url || el.imagen_url.trim() === "" || index > 3) return null;
@@ -79,10 +85,8 @@ export default function HomePage() {
   <h3 className="text-gold font-bold text-2xl my-3">{el.nombre}</h3>
   
   {/* El min-w-0 en el padre (li) y el block aquí aseguran que el line-clamp funcione */}
-  <p className="text-white mb-5 overflow-hidden break-words [-webkit-box-orient:vertical] [-webkit-line-clamp:4] [display:-webkit-box]" >
-    {el.biografia}
-  </p>
-  
+  <article className="text-white mb-5 overflow-hidden break-words [-webkit-box-orient:vertical] [-webkit-line-clamp:4] [display:-webkit-box]" dangerouslySetInnerHTML={{ __html: el.biografia ?? '' }}/>
+
   <Button 
     href={`/poetas/${el.id}`} 
     className="!bg-gold text-onyx hover:bg-gold-light transition-all rounded-md mt-auto p-2 w-fit mx-auto"
@@ -99,49 +103,5 @@ export default function HomePage() {
       </div>
     </section>
 
-    <section className='bg-marble py-4'>
-      <div className={'container'}>
-        {poemasDestacados?.data?.map((el, index) => {
-          //   if (!el.imagen_url || el.imagen_url.trim() === "") return null;
-          return <li key={index} className={`py-2 flex items-center content-center text-onyx ${index !== poemasDestacados.length - 1 ? 'border-b-2 border-terracotta' : ''}`}>
-            <div className={'w-1/3 flex items-center'}>
-            <img src={el.imagen_url} style={{ width: 50, height: 50 }} className={'rounded-full me-2'} />
-            <div className={'flex flex-col'}>
-              <Link href={`/poema/${el.poema_id}`}>{el.primer_verso}[...]</Link>
-              <b className={'uppercase font-serif text-gold'}>{el.autor}</b>
-            </div>
-            </div>
-            
-            <article className={'text-onyx radius w-2/3 ms-auto p-3 flex rounded-md min-w-0'}>
-              <img src={'/img/orpheo.svg'} width={'w-1/8'} style={{ maxWidth: 40 }} className={'me-2'} />
-              <div className="min-w-0 flex-1 me-3">
-                <i className="my-auto font-semibold text-gold ">
-                  {el.veredicto_mitico}
-                  <p>.......................................</p>
-                  {el.analisis_objetivo}
-                </i>
-              </div>
-            <div className='grid grid-cols-3 gap-x-4 gap-y-1 flex-none'>
-      <div className='flex items-center text-orfeo-transgresion'>
-        <span className='icon icon-transgresion me-1 text-2xl' />
-        <span className={'text-onyx font-bold min-w-[2ch]'}>{el.transgresion}</span>
-      </div>
-      <div className='flex items-center text-orfeo-katarsis'>
-        <span className='icon icon-katarsis me-1 text-2xl' />
-        <span className={'text-onyx font-bold min-w-[2ch]'}>{el.katarsis}</span>
-      </div>
-      <div className='flex items-center text-orfeo-eco'>
-        <span className='icon icon-eco me-1 text-2xl' />
-                <span className={'text-onyx font-bold min-w-[2ch]'}>{el.eco}</span>
-
-      </div>
-    </div>
-            </article>
-
-
-          </li>
-        })}
-      </div>
-    </section>
   </>
 }
