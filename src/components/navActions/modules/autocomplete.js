@@ -5,12 +5,12 @@ import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
-import { setQuery, toggleTema, setSelectedTemas, setOpen, setPage, setSortBy, fetchPoemas } from "@/lib/store/searchSlice";
+import { setQuery, toggleTema,  setOpen, setPage,  fetchPoemas } from "@/lib/store/searchSlice";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
-  const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy } = useSelector((state) => state.search);
+  const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy, activeButton } = useSelector((state) => state.search);
 
   const router = useRouter();
   const inputRef = useRef(null);
@@ -18,16 +18,7 @@ export default function CustomSearchDropdown() {
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
 
-  // Autoenfocar el input al montar en pantalla grande
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (inputRef.current && window.innerWidth > 768) {
-        inputRef.current.focus();
-      }
-    }, 50);
-    return () => clearTimeout(timer);
-  }, []);
-
+  console.log('open:', open, 'selectedTemas:', selectedTemas, 'query:', query, 'page:', page, 'hasMore:', hasMore,'activeButton:', activeButton);
   // 💡 Búsqueda explícita solo cuando cambia la página (Scroll Infinito)
   useEffect(() => {
     if (page > 1) {

@@ -2,7 +2,7 @@
 import { Chip } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useDispatch, useSelector } from "react-redux";
-import { toggleTema, setOpen, fetchPoemas } from "@/lib/store/searchSlice";
+import { toggleTema, setOpen, setActiveButton, fetchPoemas } from "@/lib/store/searchSlice";
 
 export default function PoemChips({ temas }) {
   const dispatch = useDispatch();
@@ -15,15 +15,12 @@ export default function PoemChips({ temas }) {
     e.stopPropagation();
     e.preventDefault();
     
-    // 1. Abre el buscador de la cabecera de inmediato
+    // Keep the topic click from closing the dropdown or navigating a parent link.
     dispatch(setOpen(true));
     
-    // 2. Alterna el tema (lo añade o lo quita del array de forma acumulativa)
     dispatch(toggleTema(el));
+    dispatch(setActiveButton("search"));
     
-    // 3. Nota: Como el useEffect reactivo de tu buscador u otros componentes ya escuchan 
-    // los cambios en 'selectedTemas', la petición se disparará automáticamente. 
-    // Pero si quieres forzarla de inmediato asegurando el valor actualizado:
     const nuevoArrayTemas = selectedTemas.includes(el)
       ? selectedTemas.filter(t => t !== el)
       : [...selectedTemas, el];

@@ -31,6 +31,7 @@ export default function NavActions() {
   };
 
   const reset = () => {
+
     if (open && activeBtn === "search" && selectedTema && !query.trim()) {
       return;
     }
@@ -38,12 +39,20 @@ export default function NavActions() {
     dispatch(setActiveButton(null));
   };
 
+  const handleReset = (event) => {
+    if(selectedTema.length > 0 && !query.trim()) {
+      reset();
+    }
+  };
+
   useEffect(() => {
-    reset();
+   // reset();
   }, [params]);
 
+  
+
   return (
-    <ClickAwayListener onClickAway={reset}>
+    <ClickAwayListener onClickAway={handleReset}>
       <div className={'relative ms-auto'}>
         {/* Contenedor de botones adaptado a móvil */}
         <nav id={"OrfeoActions"} className="flex items-center gap-1 sm:gap-2">
