@@ -5,6 +5,69 @@ import PoemChips from "@/components/PoemChips";
 import BiografiaPoeta from "./biografia";
 import Tooltip from "@mui/material/Tooltip";
 
+
+function generarSchemaPoema({ poemasData, poetaData, slug }) {
+  //const p = poemaData?.poema || poemaData || {};
+ // const titulo = (p.titulo || "Poeta").trim();
+  const BASE_URL = "https://orfeo.io";
+  const urlCanonica = `${BASE_URL}/poetas/${slug}`;
+  //const textoCompleto = extraerTextoPoema(poemaData, p);
+  //const keywords = extraerKeywords(p.temas_clave);
+  const biografia = (poetaData?.biografia_completa || "").trim();
+  const imagenUrl = (poetaData?.imagen_url || "").trim();
+  const fechaNacimiento = (poetaData?.fecha_nacimiento || "").trim();
+  const fechaFallecimiento = (poetaData?.fecha_fallecimiento || "").trim();
+  //const nacionalidad = (poetaData?.nacionalidad || "").trim();
+
+  const autorNombre = (poetaData?.nombre || "").trim();
+  //const autorId = poetaData?.id || p.autor_id;
+  const wikidataId = (poetaData?.wikidata_id ||  "").trim();
+
+ // const generoOrForma = (p.forma_estrofica || p.metrica || p.genero || "").trim();
+ // const coleccionNombre = (p.coleccion_nombre || p.coleccion || "").trim();
+
+ const schema = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  "@id": urlCanonica,
+  url: urlCanonica,
+  name: autorNombre ? `${autorNombre} - Poeta` : titulo,
+  inLanguage: "es",
+  ...(autorNombre && {
+    mainEntity: {
+      "@type": "Person",
+      "@id": `${urlCanonica}#person`, // Mismo @id que usas en los poemas
+      name: autorNombre,
+      jobTitle: "Poeta",
+      url: urlCanonica,
+      ...(biografia && { description: biografia }),
+      ...(imagenUrl && { image: imagenUrl }),
+      ...(fechaNacimiento && { birthDate: fechaNacimiento }),
+      ...(fechaFallecimiento && { deathDate: fechaFallecimiento }),
+     // ...(nacionalidad && { nationality: nacionalidad }),
+      ...(wikidataId && {
+        sameAs: wikidataId.startsWith("http")
+          ? wikidataId
+          : `https://wikidata.org{wikidataId}`,
+      }),
+      // Opcional: listar sus poemas destacados o poemarios en esta página
+      ...(poemasData?.length > 0 && {
+        workExample: poemasData.map((obra) => ({
+          "@type": "CreativeWork",
+          "@id": `${BASE_URL}/poemas/${obra.id}`,
+          name: obra.titulo,
+          url: `${BASE_URL}/poemas/${obra.id}`,
+        })),
+      }),
+    },
+  }),
+};
+
+
+  return JSON.stringify(schema).replace(/</g, "\\u003c");
+}
+
+
 export async function generateMetadata(props) {
   const params = await props.params;
   const poetaId = params.poeta;
@@ -24,6 +87,8 @@ export async function generateMetadata(props) {
     const baseUrl =  'https://orfeo.io';
     const currentUrl = `${baseUrl}/poeta/${params.poeta}`;
     const imageShare = `${baseUrl}/img/default-share.png`;
+
+
 
     return {
       title: pageTitle,
@@ -82,10 +147,19 @@ export default async function PagePoem(props) {
   const poeta = await response.json();
   const listPoemas = await responseList.json();
   const color = obtenerColorEmocionalPersonalizado(poeta.media_eco, poeta.media_transgresion, poeta.media_katarsis)
-
+  
+ const schemaPoeta = generarSchemaPoema({
+    poemasData: listPoemas,
+    poetaData: poeta,
+    slug: params.poeta,
+  });
 
   return (
     <>
+    <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: schemaPoeta }}
+      />
       <span className={'p-4'} style={{ backgroundColor: color }} />
 
       <h1 className="text-center text-2xl !text-gold mb-3 uppercase font-serif my-3" style={{ letterSpacing: '3px' }}>

@@ -81,6 +81,12 @@ export default function Login() {
           }}
         />
         <Button onClick={handleLogin}>Entrar</Button>
+        <button
+      type="button"
+      onClick={() => signIn("google", { callbackUrl: "/" })}
+    >
+      Continuar con Google
+    </button>
       </Box>
     </div>
   );

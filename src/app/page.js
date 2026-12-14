@@ -38,7 +38,7 @@ export default function HomePage() {
 
       <hr/>
 
-    <section className={'bg-white text-onyx py-4 shadow-lg'}>
+    <section className={'text-onyx py-4 shadow-lg'}>
 
       <ol className={'grid-container my-2'}>
         
@@ -65,7 +65,7 @@ export default function HomePage() {
       </ol>
 
     </section>
-    <section className={'bg-onyx  py-10 px-3'} style={{flexGrow: 1}}>
+    <section className={'bg-onyx/90 text-terracotta py-10 px-3'}>
 
       <h2 className={'text-gold text-center text-3xl mb-4'}>Autores destacados</h2>
 
