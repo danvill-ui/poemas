@@ -82,7 +82,6 @@ export default async function PagePoem(props) {
   const poeta = await response.json();
   const listPoemas = await responseList.json();
   const color = obtenerColorEmocionalPersonalizado(poeta.media_eco, poeta.media_transgresion, poeta.media_katarsis)
-  
 
 
   return (

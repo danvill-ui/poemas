@@ -65,9 +65,9 @@ export default function HomePage() {
       </ol>
 
     </section>
-    <section className={'bg-onyx text-terracotta py-10 px-3'}>
+    <section className={'bg-onyx  py-10 px-3'} style={{flexGrow: 1}}>
 
-      <h2 className={'text-center text-3xl font-serif mb-4'}>Autores destacados</h2>
+      <h2 className={'text-gold text-center text-3xl mb-4'}>Autores destacados</h2>
 
       <div className={' flex '}>
         
@@ -93,7 +93,7 @@ export default function HomePage() {
     variant="contained"
     style={{marginTop:'auto'}}
   >
-    Ir a página de poeta
+   Poemas y biografía
   </Button>
 </li>
           })}

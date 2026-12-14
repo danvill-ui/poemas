@@ -9,7 +9,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
 
   const handleLogin = async () => {
-    debugger
     await signIn("credentials", {
       username,
       password,

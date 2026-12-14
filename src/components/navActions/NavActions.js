@@ -9,10 +9,14 @@ import Login from "./modules/login";
 import { ClickAwayListener } from "@mui/material";
 import { useSelector, useDispatch } from "react-redux";
 import { setOpen, setActiveButton } from "@/lib/store/searchSlice"; 
+import { useSession } from "next-auth/react"
 
 export default function NavActions() {
   const dispatch = useDispatch();
   const params = useParams();
+  const { data: session } = useSession();
+
+  console.log("Session data in NavActions:", session);
 
   const { open, activeBtn, selectedTema, query } = useSelector((state) => state.search);
 
@@ -68,6 +72,13 @@ export default function NavActions() {
               : "!border-transparent !text-gold !bg-marble"
             }`}>
              <img src={'/img/icons/lira.svg'} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
+          </Button>
+           <Button onClick={() => handleClick("list")} className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
+            activeBtn === "list" 
+              ? "!border-onyx !text-onyx !bg-white" 
+              : "!border-transparent !text-gold !bg-marble"
+            }`}>
+             <img src={`${session ? '/img/icons/puerta_abierta.svg' : '/img/icons/puerta_cerrada.svg'}`} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
           </Button>
           
       
