@@ -4,17 +4,158 @@ import Link from "next/link";
 import Tooltip from "@mui/material/Tooltip";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 
-// 💡 Función nativa de Next.js para generar el título dinámico en el servidor
-// 💡 Función nativa de Next.js para generar metadatos dinámicos y Open Graph para WhatsApp
-// 💡 Función nativa de Next.js para generar metadatos dinámicos optimizados para WhatsApp
+const BASE_URL = "https://orfeo.io";
+
+function extraerTextoPoema(poemaData, p) {
+  if (typeof p?.texto === "string" && p.texto.trim()) {
+    return p.texto.trim();
+  }
+  if (typeof p?.poema_texto === "string" && p.poema_texto.trim()) {
+    return p.poema_texto.trim();
+  }
+
+  const candidatosEstrofas = [
+    poemaData?.estrofas,
+    p?.estrofas,
+    poemaData?.data?.estrofas,
+  ];
+  const estrofas = candidatosEstrofas.find(Array.isArray);
+
+  if (estrofas && estrofas.length > 0) {
+    const textoDesdeEstrofas = estrofas
+      .map((estrofa) => {
+        if (typeof estrofa === "string") return estrofa.trim();
+
+        const versos = Array.isArray(estrofa?.versos)
+          ? estrofa.versos
+          : Array.isArray(estrofa?.lineas)
+          ? estrofa.lineas
+          : null;
+
+        if (versos) {
+          return versos
+            .map((verso) => {
+              if (typeof verso === "string") return verso.trim();
+              return (
+                verso?.texto ||
+                verso?.verso ||
+                verso?.contenido ||
+                verso?.linea ||
+                ""
+              ).trim();
+            })
+            .filter(Boolean)
+            .join("\n");
+        }
+
+        return (
+          estrofa?.texto ||
+          estrofa?.estrofa ||
+          estrofa?.contenido ||
+          ""
+        ).trim();
+      })
+      .filter(Boolean)
+      .join("\n\n");
+
+    if (textoDesdeEstrofas) return textoDesdeEstrofas;
+  }
+
+  const versosDirectos = Array.isArray(poemaData?.versos)
+    ? poemaData.versos
+    : Array.isArray(p?.versos)
+    ? p.versos
+    : null;
+
+  if (versosDirectos && versosDirectos.length > 0) {
+    return versosDirectos
+      .map((verso) =>
+        typeof verso === "string"
+          ? verso.trim()
+          : (verso?.texto || verso?.verso || verso?.contenido || "").trim()
+      )
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  return "";
+}
+
+function extraerKeywords(temasClave) {
+  if (!temasClave) return [];
+
+  const lista = Array.isArray(temasClave)
+    ? temasClave
+    : typeof temasClave === "string"
+    ? temasClave.split(",")
+    : [];
+
+  return lista
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        return (item.nombre || item.tema || item.label || "").trim();
+      }
+      return "";
+    })
+    .filter(Boolean);
+}
+
+function generarSchemaPoema({ poemaData, poetaData, slug }) {
+  const p = poemaData?.poema || poemaData || {};
+  const titulo = (p.titulo || "Poema").trim();
+  const urlCanonica = `${BASE_URL}/poema/${slug}`;
+  const textoCompleto = extraerTextoPoema(poemaData, p);
+  const keywords = extraerKeywords(p.temas_clave);
+
+  const autorNombre = (poetaData?.nombre || p.autor_nombre || "").trim();
+  const autorId = poetaData?.id || p.autor_id;
+  const wikidataId = (poetaData?.wikidata_id || p.autor_wikidata_id || "").trim();
+
+  const generoOrForma = (p.forma_estrofica || p.metrica || p.genero || "").trim();
+  const coleccionNombre = (p.coleccion_nombre || p.coleccion || "").trim();
+
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "Poem",
+    "@id": urlCanonica,
+    url: urlCanonica,
+    name: titulo,
+    inLanguage: "es",
+    ...(textoCompleto && { text: textoCompleto }),
+    ...(keywords.length > 0 && { keywords }),
+    ...(generoOrForma && { genre: generoOrForma }),
+    ...(coleccionNombre && {
+      isPartOf: {
+        "@type": "CreativeWorkSeries",
+        name: coleccionNombre,
+      },
+    }),
+    ...(autorNombre && {
+      author: {
+        "@type": "Person",
+        name: autorNombre,
+        ...(autorId && { url: `${BASE_URL}/poetas/${autorId}` }),
+        ...(wikidataId && {
+          sameAs: wikidataId.startsWith("http")
+            ? wikidataId
+            : `https://www.wikidata.org/wiki/${wikidataId}`,
+        }),
+      },
+    }),
+  };
+
+  return JSON.stringify(schema).replace(/</g, "\\u003c");
+}
+
 export async function generateMetadata(props) {
   const params = await props.params;
-  const poemaId = params.poema.split('-')[params.poema.split('-').length - 1];
-  
+  const poemaId = params.poema.split("-")[params.poema.split("-").length - 1];
+
   try {
     const resPoema = await fetch(`${process.env.ORFEOAPI}/poema/${poemaId}`, { cache: "no-cache" });
     const resPoeta = await fetch(`${process.env.ORFEOAPI}/poema/${poemaId}/autor`, { cache: "no-cache" });
-    
+
     if (!resPoema.ok || !resPoeta.ok) {
       return { title: "orfeo.io | Poema" };
     }
@@ -24,24 +165,24 @@ export async function generateMetadata(props) {
 
     const titulo = poemaData?.poema?.titulo || "Poema";
     const autor = poetaData?.nombre || "Autor anónimo";
-    
-    // Título limpio para la pestaña del navegador y OpenGraph principal
+
     const pageTitle = `${titulo} - ${autor} | orfeo.io`;
     const descriptionText = `Lee el poema "${titulo}" escrito por ${autor}. Descubre más poesía en orfeo.io.`;
-
-    const baseUrl =  'https://orfeo.io';
-    const currentUrl = `${baseUrl}/poema/${params.poema}`;
-    const imageShare = `${baseUrl}/img/default-share.png`;
+    const currentUrl = `${BASE_URL}/poema/${params.poema}`;
+    const imageShare = `${BASE_URL}/img/default-share.png`;
 
     return {
       title: pageTitle,
       description: descriptionText,
+      alternates: {
+        canonical: currentUrl,
+      },
       openGraph: {
-        title:`${titulo} | Poema de ${autor} | orfeo.io`, // 💡 Forzamos a que el título principal de la tarjeta sea estrictamente el nombre del poema
+        title: `${titulo} | Poema de ${autor} | orfeo.io`,
         description: `${titulo} | Poema de ${autor} | orfeo.io`,
         url: currentUrl,
-        siteName: 'orfeo.io',
-        type: 'article',
+        siteName: "orfeo.io",
+        type: "article",
         authors: [autor],
         images: [
           {
@@ -53,7 +194,7 @@ export async function generateMetadata(props) {
         ],
       },
       twitter: {
-        card: 'summary_large_image',
+        card: "summary_large_image",
         title: titulo,
         description: `Poema de ${autor}. orfeo.io`,
         images: [imageShare],
@@ -66,11 +207,10 @@ export async function generateMetadata(props) {
 
 export default async function PagePoem(props) {
   const params = await props.params;
-  const poemaId = params.poema.split('-')[params.poema.split('-').length - 1];
+  const poemaId = params.poema.split("-")[params.poema.split("-").length - 1];
   const urlPoema = `${process.env.ORFEOAPI}/poema/${poemaId}`;
   const urlPoeta = `${process.env.ORFEOAPI}/poema/${poemaId}/autor`;
   const urlRelacionados = `${process.env.ORFEOAPI}/poema/${poemaId}/relacionados`;
-  
   const response = await fetch(urlPoema, { method: "GET", cache: "no-cache" });
   const responsePoeta = await fetch(urlPoeta, { method: "GET", cache: "no-cache" });
   const responseRelacionado = await fetch(urlRelacionados, { method: "GET", cache: "no-cache" });
@@ -80,33 +220,73 @@ export default async function PagePoem(props) {
   }
 
   const poema = await response.json();
-  const poeta = await responsePoeta.json();
-  const relacionados = await responseRelacionado.json();
+  const poeta = responsePoeta.ok ? await responsePoeta.json() : {};
+  const relacionados = responseRelacionado.ok ? await responseRelacionado.json() : [];
 
+  const color = obtenerColorEmocionalOrfeo(
+    poema?.poema.eco,
+    poema.poema.transgresion,
+    poema.poema.katarsis
+  );
 
-  const color = obtenerColorEmocionalOrfeo(poema?.poema.eco, poema.poema.transgresion, poema.poema.katarsis);
-  
+  const schemaPoema = generarSchemaPoema({
+    poemaData: poema,
+    poetaData: poeta,
+    slug: params.poema,
+  });
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: schemaPoema }}
+      />
+
       <PoemChips temas={poema.poema?.temas_clave} />
-      <header className="flex flex-col items-center justify-center my-4 px-4 py-2 sticky top-0 z-50 bg-white" style={{ top: 'var(--height-header)' }} >
+      <header
+        className="flex flex-col items-center justify-center my-4 px-4 py-2 sticky top-0 z-50 bg-white"
+        style={{ top: "var(--height-header)" }}
+      >
         <div className="flex items-center gap-3 ">
-          <Tooltip title={`eco: ${poema.poema.eco} | transgresión: ${poema.poema.transgresion} | katarsis: ${poema.poema.katarsis}`} arrow>
-            <div 
-              className="w-6 h-6 rounded-full shadow-md flex-shrink-0" 
-              style={{ backgroundColor: color }} 
+          <Tooltip
+            title={`eco: ${poema.poema.eco} | transgresión: ${poema.poema.transgresion} | katarsis: ${poema.poema.katarsis}`}
+            arrow
+          >
+            <div
+              className="w-6 h-6 rounded-full shadow-md flex-shrink-0"
+              style={{ backgroundColor: color }}
             ></div>
           </Tooltip>
           <h1 className="text-center text-2xl uppercase font-serif text-gold tracking-[3px] m-0">
             {poema.poema.titulo}
           </h1>
         </div>
-        <Link href={`/poetas/${poeta.id}`} className="text-center text-underline poeta flex mx-auto">
-          <img src={'/img/soplo.svg'} className={'me-2 mt-1'} style={{width:'20px',height:'20px',borderRadius:'100%'}}/><b>{poeta.nombre}</b><img src={'/img/soplo.svg'} className={'ms-2 mt-1'} style={{width:'20px',height:'20px',borderRadius:'100%',transform: 'scaleX(-1)'}}/>
+        <Link
+          href={`/poetas/${poeta.id}`}
+          className="text-center text-underline poeta flex mx-auto"
+        >
+          <img
+            src={"/img/soplo.svg"}
+            alt=""
+            className={"me-2 mt-1"}
+            style={{ width: "20px", height: "20px", borderRadius: "100%" }}
+          />
+          <b>{poeta.nombre}</b>
+          <img
+            src={"/img/soplo.svg"}
+            alt=""
+            className={"ms-2 mt-1"}
+            style={{
+              width: "20px",
+              height: "20px",
+              borderRadius: "100%",
+              transform: "scaleX(-1)",
+            }}
+          />
         </Link>
       </header>
 
-      <ContentPoem poema={poema} relacionados={relacionados}/>
-    </>
+      <ContentPoem poema={poema} relacionados={relacionados} />
+     </>
   );
 }
