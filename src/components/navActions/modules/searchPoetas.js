@@ -108,7 +108,7 @@ export default function AutoresPorLetra() {
           <p className="text-center text-gray-500 py-6">No se encontraron autores.</p>
         )}
 
-        {!loading && autores.length > 0 && (
+        {!loading && autores.length > 0 ? (
           <div 
             className="flex sm:grid overflow-x-auto sm:overflow-x-visible snap-x snap-mandatory sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4 sm:pb-0 scrollbar-thin scrollbar-thumb-gold/30 items-stretch"
             style={{ maxHeight: 'none' }}
@@ -142,7 +142,7 @@ export default function AutoresPorLetra() {
               </Link>
             ))}
           </div>
-        )}
+        ): <div>Cargando Poetas... </div>}
       </div>
     </div>
   );

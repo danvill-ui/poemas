@@ -40,7 +40,7 @@ export default function NavActions() {
   };
 
   const handleReset = (event) => {
-    if(selectedTema.length > 0 && !query.trim()) {
+    if(selectedTema?.length > 0 && !query.trim()) {
       reset();
     }
   };

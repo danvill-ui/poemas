@@ -29,13 +29,10 @@ export default function RootLayout({ children }) {
 
   return (
     <html lang="es" className={`${title.variable} font-sans`}>
-    <body className={'flex flex-col h-full bg-white p-0 bg-black' } style={{minHeight: '100vh'}}>
-     
         <LayoutClient >
         {children}
       </LayoutClient>
     
-    </body>
     </html>
   );
 }

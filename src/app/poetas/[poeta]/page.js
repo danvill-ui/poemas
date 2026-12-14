@@ -3,7 +3,59 @@ import Link from "next/link";
 import obtenerColorEmocionalPersonalizado from "@/components/functions/poemColor";
 import PoemChips from "@/components/PoemChips";
 import BiografiaPoeta from "./biografia";
-import { Button } from "@mui/material";
+
+export async function generateMetadata(props) {
+  const params = await props.params;
+  const poetaId = params.poeta;
+  
+  try {
+    const resPoeta = await fetch(`${process.env.ORFEOAPI}/poeta/${poetaId}`, { cache: "no-cache" });
+
+    const poetaData = await resPoeta.json();
+
+    console.log('poetaData', poetaData);
+
+    const autor = poetaData?.nombre || "Autor anónimo";
+    
+    // Título limpio para la pestaña del navegador y OpenGraph principal
+    const pageTitle = `${autor} | orfeo.io`;
+    const descriptionText = `Documento dedicado al poeta  "${autor}" . Descubre más poesía en orfeo.io.`;
+    const baseUrl =  'https://orfeo.io';
+    const currentUrl = `${baseUrl}/poeta/${params.poeta}`;
+    const imageShare = `${baseUrl}/img/default-share.png`;
+
+    return {
+      title: pageTitle,
+      description: descriptionText,
+      openGraph: {
+        title:`${autor} | orfeo.io`, // 💡 Forzamos a que el título principal de la tarjeta sea estrictamente el nombre del poeta
+        description: `${autor} | orfeo.io`,
+        url: currentUrl,
+        siteName: 'orfeo.io',
+        type: 'article',
+        authors: [autor],
+        images: [
+          {
+            url: poetaData.imagen_url,
+            width: 1200,
+            height: 630,
+            alt: poetaData.nombre,
+          },
+        ],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: autor,
+        description: `Poeta ${autor}. orfeo.io`,
+        images: [imageShare],
+      },
+    };
+  } catch (error) {
+    console.error('Error fetching poet data:', error);
+    return { title: "orfeo.io | Poesía" };
+  }
+}
+
 
 export default async function PagePoem(props) {
   console.log('env', process.env.ORFEOAPI)
@@ -30,8 +82,7 @@ export default async function PagePoem(props) {
   const listPoemas = await responseList.json();
   const color = obtenerColorEmocionalPersonalizado(poeta.media_eco, poeta.media_transgresion, poeta.media_katarsis)
   
-  console.log('color =>', color)
-  console.log('poeta =', poeta)
+
 
   return (
     <>

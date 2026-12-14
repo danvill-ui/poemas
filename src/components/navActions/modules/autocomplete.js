@@ -22,6 +22,7 @@ export default function CustomSearchDropdown() {
   // 💡 Búsqueda explícita solo cuando cambia la página (Scroll Infinito)
   useEffect(() => {
     if (page > 1) {
+  
       dispatch(fetchPoemas({ page, query, temas: selectedTemas }));
     }
   }, [page, dispatch]);
@@ -42,14 +43,11 @@ export default function CustomSearchDropdown() {
   };
 
   const handleScroll = (e) => {
-    const node = e.currentTarget;
-    if (
-      node.scrollTop + node.clientHeight >= node.scrollHeight - 100 &&
-      !loading &&
-      hasMore
-    ) {
-      dispatch(setPage(page + 1));
-    }
+  // const hasMore = options.length;
+  console.log('hasMore:', hasMore, 'loading:', loading, 'page:', page);
+if (!hasMore || loading) return;
+    dispatch(setPage(page + 1));
+
   };
 
   const sortedOptions = [...options].sort((a, b) => {
@@ -128,7 +126,7 @@ export default function CustomSearchDropdown() {
             </Typography>
           </Box>
           
-          <Box ref={scrollContainerRef} onScroll={handleScroll} sx={{ maxHeight: '400px', overflowY: 'auto' }}>
+          <Box ref={scrollContainerRef} onScroll={handleScroll} sx={{ maxHeight: '300px', overflowY: 'auto' }}>
             {loading && page === 1 ? (
               <Box sx={{ p: 0 }}>
                 {[1, 2, 3, 4, 5].map((item) => (
@@ -161,6 +159,12 @@ export default function CustomSearchDropdown() {
               </Box>
             ) : (
               <>
+                {sortedOptions.length > 0 && (loading && page === 1) && (
+                  <Box sx={{ p: 3, textAlign: 'center' }}>
+                    <Typography variant="body2" className="text-gray-500">Cargando poemas...</Typography>
+                  </Box>
+                )}
+
                 {sortedOptions.map((option) => (
                   <Box 
                     key={option.poema_id}

@@ -5,10 +5,10 @@ export const fetchPoemas = createAsyncThunk(
   'search/fetchPoemas',
   async ({ page, query, temas }, { rejectWithValue, signal }) => {
     try {
-      const offset = (page - 1) * 20;
+      const offset = (page - 1) * 5;
       const host = await fetch('/api/getURL', { signal });
       const { orfeoApiUrl } = await host.json();
-      let url = `${orfeoApiUrl}/poema/search?limit=20&offset=${offset}`;
+      let url = `${orfeoApiUrl}/poema/search?limit=5&offset=${offset}`;
       
       if (query) url += `&q=${encodeURIComponent(query)}`;
       
@@ -20,7 +20,7 @@ export const fetchPoemas = createAsyncThunk(
       // 💡 Pasamos la señal del thunk al fetch para cancelar peticiones pendientes automáticamente
       const response = await fetch(url, { signal });
       const data = await response.json();
-      
+   
       return {
         data: Array.isArray(data.data) ? data.data : [],
         totalItems: data.meta?.totalItems ?? null,
@@ -136,7 +136,7 @@ const searchSlice = createSlice({
           }
         }
 
-        state.hasMore = data.length === 20;
+        state.hasMore = data.length === 5;
         state.open = true;
         state.activeBtn = 'search';
       })
