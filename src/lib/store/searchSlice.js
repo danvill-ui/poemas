@@ -1,33 +1,36 @@
 // lib/store/searchSlice.js
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 
+const PAGE_SIZE = 5;
+
 export const fetchPoemas = createAsyncThunk(
   'search/fetchPoemas',
-  async ({ page, query, temas }, { rejectWithValue, signal }) => {
+  async ({ page = 1, query = '', temas = [] }, { rejectWithValue, signal }) => {
     try {
-      const offset = (page - 1) * 5;
+      const offset = (page - 1) * PAGE_SIZE;
       const host = await fetch('/api/getURL', { signal });
       const { orfeoApiUrl } = await host.json();
-      let url = `${orfeoApiUrl}/poema/search?limit=5&offset=${offset}`;
-      
-      if (query) url += `&q=${encodeURIComponent(query)}`;
-      
+
+      let url = `${orfeoApiUrl}/poema/search?limit=${PAGE_SIZE}&offset=${offset}`;
+
+      if (query && query.trim()) {
+        url += `&q=${encodeURIComponent(query.trim())}`;
+      }
+
       if (temas && temas.length > 0) {
         const temasString = Array.isArray(temas) ? temas.join(',') : temas;
         url += `&temas=${encodeURIComponent(temasString)}`;
       }
 
-      // 💡 Pasamos la señal del thunk al fetch para cancelar peticiones pendientes automáticamente
       const response = await fetch(url, { signal });
       const data = await response.json();
-   
+
       return {
         data: Array.isArray(data.data) ? data.data : [],
         totalItems: data.meta?.totalItems ?? null,
         isNewSearch: page === 1
       };
     } catch (error) {
-      // Si la petición fue abortada por escribir rápido, la ignoramos de forma limpia
       if (error.name === 'AbortError') {
         return rejectWithValue({ aborted: true });
       }
@@ -55,11 +58,14 @@ const searchSlice = createSlice({
     setQuery: (state, action) => {
       state.query = action.payload;
       state.page = 1;
-      state.loading = true;
-      if (!action.payload && state.selectedTemas.length === 0) {
+      state.hasMore = true;
+
+      if (!action.payload.trim() && state.selectedTemas.length === 0) {
         state.options = [];
         state.totalCount = 0;
         state.loading = false;
+      } else {
+        state.loading = true;
       }
     },
     toggleTema: (state, action) => {
@@ -70,8 +76,9 @@ const searchSlice = createSlice({
         state.selectedTemas.push(tema);
       }
       state.page = 1;
+      state.hasMore = true;
       state.loading = true;
-      state.totalCount = null;
+      state.totalCount = 0;
 
       if (state.selectedTemas.length > 0) {
         state.open = true;
@@ -81,8 +88,9 @@ const searchSlice = createSlice({
     setSelectedTemas: (state, action) => {
       state.selectedTemas = action.payload;
       state.page = 1;
+      state.hasMore = true;
       state.loading = true;
-      state.totalCount = null;
+      state.totalCount = 0;
     },
     setOpen: (state, action) => {
       state.open = action.payload;
@@ -106,11 +114,22 @@ const searchSlice = createSlice({
       state.options = [];
       state.totalCount = 0;
       state.page = 1;
+      state.hasMore = true;
       state.open = false;
       state.activeBtn = null;
       state.loading = false;
       state.currentRequestId = null;
-    }
+    },
+    setActivePanel: (state, action) => {
+      const btnId = action.payload; // 'search' | 'door' | 'list' | null
+      if (!btnId || (state.open && state.activeBtn === btnId)) {
+        state.open = false;
+        state.activeBtn = null;
+      } else {
+        state.open = true;
+        state.activeBtn = btnId;
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -120,7 +139,7 @@ const searchSlice = createSlice({
       })
       .addCase(fetchPoemas.fulfilled, (state, action) => {
         if (action.meta.requestId !== state.currentRequestId) {
-          return; 
+          return;
         }
 
         state.loading = false;
@@ -130,7 +149,11 @@ const searchSlice = createSlice({
           state.options = data;
           state.totalCount = totalItems !== null ? totalItems : data.length;
         } else {
-          state.options = [...state.options, ...data];
+          // Evita duplicados por poema_id si llegan repetidos entre páginas
+          const existingIds = new Set(state.options.map((item) => item.poema_id));
+          const uniqueNewData = data.filter((item) => !existingIds.has(item.poema_id));
+          state.options = [...state.options, ...uniqueNewData];
+
           if (totalItems !== null) {
             state.totalCount = totalItems;
           } else {
@@ -138,12 +161,19 @@ const searchSlice = createSlice({
           }
         }
 
-        state.hasMore = data.length === 5;
-        state.open = true;
-        state.activeBtn = 'search';
+        if (totalItems !== null) {
+          state.hasMore = data.length > 0 && state.options.length < state.totalCount;
+        } else {
+          state.hasMore = data.length === PAGE_SIZE;
+        }
+
+        // Solo abrir automáticamente si es una búsqueda nueva (página 1) y el usuario ya está interactuando
+        if (isNewSearch && (state.query.trim() || state.selectedTemas.length > 0)) {
+          state.open = true;
+          state.activeBtn = 'search';
+        }
       })
       .addCase(fetchPoemas.rejected, (state, action) => {
-        // Si el error fue porque se abortó la petición al escribir otra letra, no hacemos nada con el loading
         if (action.payload?.aborted) {
           return;
         }
@@ -166,7 +196,8 @@ export const {
   setActiveButton, 
   setPage, 
   setSortBy, 
-  clearSearch 
+  clearSearch,
+  setActivePanel 
 } = searchSlice.actions;
 
 export default searchSlice.reducer;

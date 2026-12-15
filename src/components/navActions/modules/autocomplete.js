@@ -40,13 +40,33 @@ export default function CustomSearchDropdown() {
     dispatch(fetchPoemas({ page: 1, query, temas: nuevosTemas }));
   };
 
-  const handleScroll = (e) => {
-  // const hasMore = options.length;
-  console.log('hasMore:', hasMore, 'loading:', loading, 'page:', page);
-if (!hasMore || loading) return;
-    dispatch(setPage(page + 1));
+const isFetchingPageRef = useRef(false);
 
-  };
+// Libera el bloqueo cuando termina la petición o cambia la página/búsqueda
+useEffect(() => {
+  if (!loading) {
+    isFetchingPageRef.current = false;
+  }
+}, [loading, page, query, selectedTemas]);
+
+const handleScroll = (e) => {
+  const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+  const distanceToBottom = scrollHeight - (scrollTop + clientHeight);
+  const threshold = 40;
+
+  if (
+    distanceToBottom > threshold ||
+    !hasMore ||
+    loading ||
+    isFetchingPageRef.current ||
+    options.length === 0
+  ) {
+    return;
+  }
+
+  isFetchingPageRef.current = true;
+  dispatch(setPage(page + 1));
+};
 
   const sortedOptions = [...options].sort((a, b) => {
     if (!sortBy) return 0;
