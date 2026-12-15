@@ -168,7 +168,7 @@ export default async function PagePoem(props) {
       </div>
 
       <h2 className="container text-bold mt-8 mb-4">
-        <b>Orfeo estudió</b>
+        <b>Poemas</b>
       </h2>
 
       {/* Contenedor adaptado con scroll horizontal en móvil y grid en escritorio */}
