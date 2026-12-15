@@ -5,8 +5,27 @@ import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
-import { setQuery, toggleTema,  setOpen, setPage,  fetchPoemas } from "@/lib/store/searchSlice";
+import { setQuery, toggleTema, setOpen, setPage, fetchPoemas } from "@/lib/store/searchSlice";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
+
+function TemaChip({ tema, index, isSelected, onToggle }) {
+  const iconClass = useTermIcon(tema);
+
+  return (
+    <Chip
+      onClick={(e) => onToggle(e, tema)}
+      icon={index === 0 ? <span className={`${iconClass} text-lg !text-white`} /> : undefined}
+      onDelete={isSelected ? (e) => onToggle(e, tema) : undefined}
+      deleteIcon={<span className={`ph ph-x text-sm ${isSelected ? 'text-white' : ''}`} />}
+      className={`cursor-pointer ${
+        isSelected
+          ? '!bg-gold !text-white font-bold border border-gold'
+          : index === 0 ? '!bg-aegean !text-white' : 'bg-gray-100 text-onyx'
+      }`}
+      label={tema}
+    />
+  );
+}
 
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
@@ -16,22 +35,22 @@ export default function CustomSearchDropdown() {
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
+  const isFetchingPageRef = useRef(false);
 
-  console.log('open:', open, 'selectedTemas:', selectedTemas, 'query:', query, 'page:', page, 'hasMore:', hasMore,'activeButton:', activeButton,'totalCount:', totalCount, 'loading:', loading);
-  // 💡 Búsqueda explícita solo cuando cambia la página (Scroll Infinito)
+  // Búsqueda explícita solo cuando cambia la página (Scroll Infinito)
   useEffect(() => {
     if (page > 1) {
       dispatch(fetchPoemas({ page, query, temas: selectedTemas }));
     }
-  }, [page, dispatch]);
+  }, [page, query, selectedTemas, dispatch]);
 
   const handleChipClick = (e, el) => {
-    e.stopPropagation(); // 💡 Vital para evitar que el clic burbujee y cierre o altere el dropdown
+    e.stopPropagation();
     e.preventDefault();
-    
+
     dispatch(toggleTema(el));
     dispatch(setPage(1));
-    dispatch(setOpen(true)); 
+    dispatch(setOpen(true));
 
     const nuevosTemas = selectedTemas.includes(el)
       ? selectedTemas.filter(t => t !== el)
@@ -40,12 +59,30 @@ export default function CustomSearchDropdown() {
     dispatch(fetchPoemas({ page: 1, query, temas: nuevosTemas }));
   };
 
-  const handleScroll = (e) => {
-  // const hasMore = options.length;
-  console.log('hasMore:', hasMore, 'loading:', loading, 'page:', page);
-if (!hasMore || loading) return;
-    dispatch(setPage(page + 1));
+  // Libera el bloqueo cuando termina la petición o cambia la página/búsqueda
+  useEffect(() => {
+    if (!loading) {
+      isFetchingPageRef.current = false;
+    }
+  }, [loading, page, query, selectedTemas]);
 
+  const handleScroll = (e) => {
+    const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+    const distanceToBottom = scrollHeight - (scrollTop + clientHeight);
+    const threshold = 40;
+
+    if (
+      distanceToBottom > threshold ||
+      !hasMore ||
+      loading ||
+      isFetchingPageRef.current ||
+      options.length === 0
+    ) {
+      return;
+    }
+
+    isFetchingPageRef.current = true;
+    dispatch(setPage(page + 1));
   };
 
   const sortedOptions = [...options].sort((a, b) => {
@@ -57,38 +94,28 @@ if (!hasMore || loading) return;
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
-       // dispatch(setOpen(false));
+        dispatch(setOpen(false));
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [dispatch]);
 
-  useEffect(() => {
-    if (open && inputRef.current) {
-      if(!loading && !selectedTemas.length && !query.trim()) {
-        dispatch(setOpen(false));
-        dispatch(fetchPoemas({ page: 1}));
-      }
-    }
-  }, [open]);
-
   return (
     <div className="container w-full relative" ref={containerRef}>
-  
       {selectedTemas.length > 0 && (
         <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography variant="caption" className="text-gray-500 font-medium">
             Temas activos:
           </Typography>
           {selectedTemas.map((tema) => (
-            <Chip 
+            <Chip
               key={tema}
               onClick={(e) => handleChipClick(e, tema)}
               onDelete={(e) => handleChipClick(e, tema)}
               deleteIcon={<span className="ph ph-x text-white text-sm" />}
               className="!bg-gold !text-white font-bold cursor-pointer shadow-sm"
-              label={tema} 
+              label={tema}
             />
           ))}
         </Box>
@@ -103,17 +130,18 @@ if (!hasMore || loading) return;
           const val = e.target.value;
           dispatch(setQuery(val));
           dispatch(setPage(1));
-          dispatch(setOpen(true)); 
+          dispatch(setOpen(true));
 
           if (debounceRef.current) clearTimeout(debounceRef.current);
           debounceRef.current = setTimeout(() => {
-            if (val.trim() || selectedTemas.length > 0) {
-              dispatch(fetchPoemas({ page: 1, query: val, temas: selectedTemas }));
-            }
+            dispatch(fetchPoemas({ page: 1, query: val, temas: selectedTemas }));
           }, 300);
         }}
         onFocus={() => {
           dispatch(setOpen(true));
+          if (options.length === 0 && !loading) {
+            dispatch(fetchPoemas({ page: 1, query, temas: selectedTemas }));
+          }
         }}
         fullWidth
         InputProps={{
@@ -126,31 +154,30 @@ if (!hasMore || loading) return;
           <Box sx={{ px: 2, py: 1.5, backgroundColor: '#f8f9fa', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 2 }}>
             <Typography variant="caption" className="font-semibold text-gray-600 uppercase tracking-wider flex items-center gap-2">
               Poemas {selectedTemas.length > 0 && `(${selectedTemas.length} tema${selectedTemas.length > 1 ? 's' : ''})`}
-          
             </Typography>
-          <Typography
-  component="span"
-  variant="caption"
-  className="inline-flex items-center gap-1 font-bold text-gold bg-gold/10 px-2.5 py-1 rounded-full"
->
-  {loading ? <CircularProgress size={12} color="inherit" /> : options.length}
-  {' / '}
-  {totalCount ? totalCount : <CircularProgress size={12} color="inherit" />}
-</Typography>
+            <Typography
+              component="span"
+              variant="caption"
+              className="inline-flex items-center gap-1 font-bold text-gold bg-gold/10 px-2.5 py-1 rounded-full"
+            >
+              {loading ? <CircularProgress size={12} color="inherit" /> : options.length}
+              {' / '}
+              {totalCount ? totalCount : <CircularProgress size={12} color="inherit" />}
+            </Typography>
           </Box>
-          
+
           <Box ref={scrollContainerRef} onScroll={handleScroll} sx={{ maxHeight: '300px', overflowY: 'auto' }}>
             {loading && page === 1 ? (
               <Box sx={{ p: 0 }}>
                 {[1, 2, 3, 4, 5].map((item) => (
-                  <Box 
+                  <Box
                     key={`skeleton-part-${item}`}
-                    sx={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'space-between', 
-                      gap: 2, 
-                      padding: '12px 16px', 
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 2,
+                      padding: '12px 16px',
                       borderBottom: '1px solid #e0e0e0',
                       backgroundColor: '#ffffff',
                       pointerEvents: 'none'
@@ -172,14 +199,8 @@ if (!hasMore || loading) return;
               </Box>
             ) : (
               <>
-                {sortedOptions.length > 0 && (loading && page === 1) && (
-                  <Box sx={{ p: 3, textAlign: 'center' }}>
-                    <Typography variant="body2" className="text-gray-500">Cargando poemas...</Typography>
-                  </Box>
-                )}
-
                 {sortedOptions.map((option) => (
-                  <Box 
+                  <Box
                     key={option.poema_id}
                     onClick={() => {
                       if (option.enlace_poema) {
@@ -197,43 +218,31 @@ if (!hasMore || loading) return;
                       </Box>
                     </Box>
 
-                    {/* 💡 Contenedor de chips protegido con stopPropagation nativo por si hace falta */}
-                    <Box 
+                    <Box
                       className="hidden md:flex ms-auto me-2 content-center"
-                      onClick={(e) => e.stopPropagation()} 
+                      onClick={(e) => e.stopPropagation()}
                     >
                       {option?.temas_clave?.length ? (
                         <div className="flex flex-wrap justify-center items-center py-3 gap-2 my-auto">
-                          {option.temas_clave.map((el, index) => {
-                            const isSelected = selectedTemas.includes(el);
-                            return (
-                              <Chip 
-                                key={index}
-                                onClick={(e) => handleChipClick(e, el)}
-                                icon={index === 0 ? <span className={`${useTermIcon(el)} text-lg !text-white`} /> : undefined}
-                                onDelete={isSelected ? (e) => handleChipClick(e, el) : undefined}
-                                deleteIcon={<span className={`ph ph-x text-sm ${isSelected ? 'text-white' : ''}`} />}
-                                className={`cursor-pointer ${
-                                  isSelected 
-                                    ? '!bg-gold !text-white font-bold border border-gold' 
-                                    : index === 0 ? '!bg-aegean !text-white' : 'bg-gray-100 text-onyx'
-                                }`} 
-                                label={el} 
-                              />
-                            );
-                          })}
+                          {option.temas_clave.map((el, index) => (
+                            <TemaChip
+                              key={el}
+                              tema={el}
+                              index={index}
+                              isSelected={selectedTemas.includes(el)}
+                              onToggle={handleChipClick}
+                            />
+                          ))}
                         </div>
                       ) : null}
                     </Box>
 
                     <Tooltip title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`} arrow>
-                    <Box 
-                      sx={{ display: { xs: 'none', md: 'flex' }, gap: 1, textAlign: 'center', flexShrink: 0, backgroundColor: obtenerColorEmocionalOrfeo(option.eco, option.transgresion, option.katarsis) }} 
-                      className="mx-auto rounded-lg shadow-lg p-4 bg-opacity-60"
-                    >
-                      
-                    </Box>
-                     </Tooltip>
+                      <Box
+                        sx={{ display: { xs: 'none', md: 'flex' }, gap: 1, textAlign: 'center', flexShrink: 0, backgroundColor: obtenerColorEmocionalOrfeo(option.eco, option.transgresion, option.katarsis) }}
+                        className="mx-auto rounded-lg shadow-lg p-4 bg-opacity-60"
+                      />
+                    </Tooltip>
                   </Box>
                 ))}
 

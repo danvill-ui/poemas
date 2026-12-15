@@ -262,6 +262,8 @@ export default async function PagePoem(props) {
         style={{ top: "var(--height-header)" }}
       >
         <div className="flex items-center gap-3 ">
+          
+          <div className="flex items-center gap-3 min-w-0 max-w-full">
           <Tooltip
             title={`eco: ${poema.poema.eco} | transgresión: ${poema.poema.transgresion} | katarsis: ${poema.poema.katarsis}`}
             arrow
@@ -271,9 +273,13 @@ export default async function PagePoem(props) {
               style={{ backgroundColor: color }}
             ></div>
           </Tooltip>
-          <h1 className="text-center text-2xl uppercase font-serif text-gold tracking-[3px] m-0">
+          <h1
+            title={poema.poema.titulo}
+            className="text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[3px] leading-snug m-0 min-w-0 break-words line-clamp-4 sm:line-clamp-none"
+          >
             {poema.poema.titulo}
           </h1>
+        </div>
         </div>
         <Link
           href={`/poetas/${poeta.id}`}
