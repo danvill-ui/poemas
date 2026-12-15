@@ -19,7 +19,7 @@ export default function BiografiaPoeta({ biografiaPoeta }) {
       </div>
 
       <article
-        className={`container text-left mt-3 md:mt-0 ${biografia ? 'block' : 'hidden'} md:block`}
+        className={`text-left mt-3 md:mt-0 ${biografia ? 'block' : 'hidden'} md:block`}
         dangerouslySetInnerHTML={{
           __html: biografiaPoeta.replaceAll('<br/><br/>', '<br/>')
         }}
