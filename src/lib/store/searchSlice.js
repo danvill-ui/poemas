@@ -168,10 +168,10 @@ const searchSlice = createSlice({
         }
 
         // Solo abrir automáticamente si es una búsqueda nueva (página 1) y el usuario ya está interactuando
-        if (isNewSearch && (state.query.trim() || state.selectedTemas.length > 0)) {
-          state.open = true;
-          state.activeBtn = 'search';
-        }
+        if (isNewSearch && (state.activeBtn === 'search' || state.query.trim() || state.selectedTemas.length > 0)) {
+        state.open = true;
+        state.activeBtn = 'search';
+}
       })
       .addCase(fetchPoemas.rejected, (state, action) => {
         if (action.payload?.aborted) {

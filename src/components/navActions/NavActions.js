@@ -2,7 +2,7 @@
 
 import { Button, Tooltip } from "@mui/material";
 import { useEffect, useRef } from "react";
-import { useParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import AutoComplete from './modules/autocomplete';
 import AutoresPorLetra from "./modules/searchPoetas";
 import Login from "./modules/login";
@@ -11,11 +11,12 @@ import { setOpen, setActiveButton, setActivePanel } from "@/lib/store/searchSlic
 
 export default function NavActions() {
   const dispatch = useDispatch();
-  const params = useParams();
+  const pathname = usePathname();
+  const prevPathnameRef = useRef(pathname);
   const navRef = useRef(null);
   const panelRef = useRef(null);
 
-  const { open, activeBtn, selectedTemas, query } = useSelector((state) => state.search);
+  const { open, activeBtn } = useSelector((state) => state.search);
 
   const handleClick = (btnId) => {
     dispatch(setActivePanel(btnId));
@@ -26,34 +27,38 @@ export default function NavActions() {
     dispatch(setActiveButton(null));
   };
 
-  // Cierra el panel al cambiar de ruta
+  // Cerrar solo al navegar a otra ruta (no en el montaje inicial)
   useEffect(() => {
-    reset();
-  }, [params]);
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      reset();
+    }
+  }, [pathname]);
 
-  // Cierra al hacer clic fuera tanto de los botones como del panel fijo
+  // Cerrar al hacer clic fuera cuando el panel está abierto
   useEffect(() => {
     if (!open) return;
 
-    const handlePointerDownOutside = (event) => {
+    const handleClickOutside = (event) => {
       const target = event.target;
-      const clickedNav = navRef.current && navRef.current.contains(target);
-      const clickedPanel = panelRef.current && panelRef.current.contains(target);
+      const insideNav = navRef.current && navRef.current.contains(target);
+      const insidePanel = panelRef.current && panelRef.current.contains(target);
 
-      if (!clickedNav && !clickedPanel) {
+      if (!insideNav && !insidePanel) {
         reset();
       }
     };
 
-    document.addEventListener("pointerdown", handlePointerDownOutside);
-    return () => document.removeEventListener("pointerdown", handlePointerDownOutside);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
   }, [open]);
 
   return (
     <div className="relative ms-auto">
       <nav ref={navRef} id="OrfeoActions" className="flex items-center gap-1 sm:gap-2">
-        <Tooltip title="Buscador de poetas" arrow>
+        <Tooltip title="Buscador de poetas" arrow disableFocusListener>
           <Button
+            type="button"
             onClick={() => handleClick("door")}
             className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
               activeBtn === "door"
@@ -65,8 +70,9 @@ export default function NavActions() {
           </Button>
         </Tooltip>
 
-        <Tooltip title="Buscador de poemas" arrow>
+        <Tooltip title="Buscador de poemas" arrow disableFocusListener>
           <Button
+            type="button"
             onClick={() => handleClick("search")}
             className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
               activeBtn === "search"
@@ -86,6 +92,7 @@ export default function NavActions() {
         >
           <div className="md:hidden flex justify-end mb-2">
             <Button
+              type="button"
               onClick={reset}
               className="min-w-0 p-2 text-onyx bg-marble rounded-full shadow z-10"
               aria-label="Cerrar menú"
