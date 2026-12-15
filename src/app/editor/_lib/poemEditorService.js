@@ -1,0 +1,145 @@
+const API_BASE = (
+  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
+  process.env.ORFEOAPI ||
+  ''
+).replace(/\/+$/, '');
+
+function parsePoemaId(rawId) {
+  if (!rawId) return null;
+  const lastSegment = String(rawId).trim().split('-').pop();
+  const num = Number(lastSegment);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+function estrofasATextoPlano(estrofas = []) {
+  if (!Array.isArray(estrofas) || estrofas.length === 0) return '';
+  return estrofas
+    .map((estrofa) =>
+      (estrofa.versos || [])
+        .map((verso) => verso.contenido ?? '')
+        .join('\n')
+    )
+    .join('\n\n');
+}
+
+function formatearVersiones(versions = []) {
+  return versions.map((v, idx) => {
+    const fecha = v.fecha_version
+      ? new Date(v.fecha_version).toLocaleString('es-ES', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+
+    return {
+      id: v.id,
+      message: fecha
+        ? `Versión ${versions.length - idx} (${fecha})`
+        : `Versión ${versions.length - idx}`,
+      plain_text: v.contenido ?? '',
+      editor_state: null,
+    };
+  });
+}
+
+export function crearWorkspaceVacio() {
+  return {
+    isNewDraft: true,
+    poem: { id: null, title: 'Poema sin título' },
+    commits: [],
+  };
+}
+
+export async function cargarPoemaEditorService(rawPoemaId, userId = null) {
+  const poemaId = parsePoemaId(rawPoemaId);
+  if (!poemaId) {
+    return crearWorkspaceVacio();
+  }
+
+  const poemaRes = await fetch(`${API_BASE}/poema/${poemaId}`, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+
+  console.log(`Cargando poema ${poemaId}:`, poemaRes.status, poemaRes.statusText);
+  if (poemaRes.status === 404) {
+    return null;
+  }
+
+  const poemaData = await poemaRes.json();
+  if (!poemaRes.ok) {
+    throw new Error(poemaData?.error || 'Error al cargar el poema');
+  }
+
+  const titulo = poemaData?.poema?.titulo || 'Poema sin título';
+  const textoActual = estrofasATextoPlano(poemaData?.estrofas);
+
+  let commits = [];
+  if (userId) {
+    const query = new URLSearchParams({ userId: String(userId) });
+    const verRes = await fetch(`${API_BASE}/${poemaId}/versiones?${query.toString()}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+
+    if (verRes.ok) {
+      const verData = await verRes.json();
+      commits = formatearVersiones(verData?.versions || []);
+    }
+  }
+
+  if (commits.length === 0 && textoActual) {
+    commits.push({
+      id: `actual-${poemaId}`,
+      message: 'Versión actual',
+      plain_text: textoActual,
+      editor_state: null,
+    });
+  }
+
+  return {
+    isNewDraft: false,
+    poem: {
+      id: poemaData?.poema?.id ?? poemaId,
+      title: titulo,
+    },
+    commits,
+  };
+}
+
+export async function guardarVersionPoemaService({
+  userId = 1,
+  poemId = null,
+  titulo,
+  contenido,
+  editorStateJSON = null,
+}) {
+  const cleanPoemId = parsePoemaId(poemId);
+
+  const res = await fetch(`${API_BASE}/poema/${cleanPoemId}/guardar-version`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userId,
+      poemId: cleanPoemId,
+      titulo,
+      contenido,
+      plainText: contenido,
+      editorStateJSON,
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || 'Error al guardar la versión');
+  }
+
+  return {
+    poemId: data.poemId,
+    titulo: data.titulo,
+    savedVersion: data.savedVersion,
+    commits: formatearVersiones(data.versions || []),
+  };
+}
