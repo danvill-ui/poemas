@@ -4,7 +4,7 @@ import Link from "next/link";
 import Tooltip from "@mui/material/Tooltip";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 
-const BASE_URL = "https://orfeo.io";
+const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
 
 function extraerTextoPoema(poemaData, p) {
   if (typeof p?.texto === "string" && p.texto.trim()) {
