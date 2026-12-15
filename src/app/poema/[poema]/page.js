@@ -4,7 +4,7 @@ import Link from "next/link";
 import Tooltip from "@mui/material/Tooltip";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 
-const BASE_URL = "https://orfeo.io";
+const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
 
 function extraerTextoPoema(poemaData, p) {
   if (typeof p?.texto === "string" && p.texto.trim()) {
@@ -109,11 +109,25 @@ function generarSchemaPoema({ poemaData, poetaData, slug }) {
   const keywords = extraerKeywords(p.temas_clave);
 
   const autorNombre = (poetaData?.nombre || p.autor_nombre || "").trim();
-  const autorId = poetaData?.id || p.autor_id;
   const wikidataId = (poetaData?.wikidata_id || p.autor_wikidata_id || "").trim();
 
   const generoOrForma = (p.forma_estrofica || p.metrica || p.genero || "").trim();
   const coleccionNombre = (p.coleccion_nombre || p.coleccion || "").trim();
+
+  // Dimensiones emocionales propias de Orfeo (escala 0-100)
+  const metricasOrfeo = [
+    { name: "katarsis", value: p.katarsis },
+    { name: "transgresion", value: p.transgresion },
+    { name: "eco", value: p.eco },
+  ]
+    .filter((m) => m.value !== undefined && m.value !== null && m.value !== "")
+    .map((m) => ({
+      "@type": "PropertyValue",
+      name: m.name,
+      value: Number.isNaN(Number(m.value)) ? m.value : Number(m.value),
+      minValue: 0,
+      maxValue: 100,
+    }));
 
   const schema = {
     "@context": "https://schema.org",
@@ -135,7 +149,6 @@ function generarSchemaPoema({ poemaData, poetaData, slug }) {
       author: {
         "@type": "Person",
         name: autorNombre,
-        ...(autorId && { url: `${BASE_URL}/poetas/${autorId}` }),
         ...(wikidataId && {
           sameAs: wikidataId.startsWith("http")
             ? wikidataId
@@ -143,6 +156,7 @@ function generarSchemaPoema({ poemaData, poetaData, slug }) {
         }),
       },
     }),
+    ...(metricasOrfeo.length > 0 && { additionalProperty: metricasOrfeo }),
   };
 
   return JSON.stringify(schema).replace(/</g, "\\u003c");

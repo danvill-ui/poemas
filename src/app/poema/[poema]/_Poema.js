@@ -11,7 +11,6 @@ export default function Poema({ poema, relacionados }) {
   const dispatch = useDispatch();
   const { poema: poemaData, loading } = useSelector(state => state.poema); 
 
-  console.log('poemaData',poemaData)
   useEffect(() => {
     // Activamos el loading al iniciar o cambiar de poema
     dispatch(setPoemaLoading(true));
