@@ -1,4 +1,4 @@
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
+const SITE_URL = (process.env.ORFEOURL || "http://localhost:3000").replace(/\/+$/, "");
 const API_URL = (process.env.ORFEOAPI || "http://localhost:4000").replace(/\/+$/, "");
 
 async function fetchList(path, revalidateSeconds) {
