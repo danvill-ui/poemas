@@ -55,7 +55,7 @@ return  <body className={`flex flex-col h-full bg-white p-0 bg-black ${open ? 'o
           </main>
 
           <footer className="bg-onyx text-white text-center text-sm py-3">
-            <small>Proyecto Creado por Daniel Villagrán</small>
+            <small>Proyecto Creado por <a href="https://www.linkedin.com/in/danvill/" target="_blank" rel="noopener noreferrer" className="text-white hover:underline">Daniel Villagrán</a></small>
           </footer>
           </body>
     
