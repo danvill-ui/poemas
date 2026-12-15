@@ -65,9 +65,9 @@ export default function HomePage() {
       </ol>
 
     </section>
-    <section className={'bg-onyx/90 text-terracotta py-10 px-3'}>
+    <section className={'bg-onyx/90 text-terracotta py-10 px-3 grow'}>
 
-      <h2 className={'text-center text-3xl font-serif mb-4'}>Autores destacados</h2>
+      <h2 className={'text-center text-3xl mb-4 font-serif text-gold font-bold text-underline'}>Poetas</h2>
 
       <div className={' flex '}>
         
