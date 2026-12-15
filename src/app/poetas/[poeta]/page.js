@@ -147,13 +147,13 @@ export default async function PagePoem(props) {
       <div className="container mx-auto px-4 my-6">
         <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
           <div className="flex flex-col items-center shrink-0">
-            <img
+           {poeta?.imagen_url && <img
   src={poeta.imagen_url}
   alt={poeta.nombre || "Poeta"}
-  className="mx-auto border-4 border-gold rounded-2xl shadow-xl max-w-[200px] w-full object-cover"
+  className="mx-auto border-4 border-gold rounded-2xl shadow-xl max-w-[200px] w-full object-cover mb-3"
 />
-
-            <nav className="text-center my-3">
+} 
+            <nav className="text-center">
               <b className="me-2">{poeta.nombre_pais}</b>
               <small>
                 {poeta.anio_nacimiento} - {poeta.anio_fallecimiento || '-'}
