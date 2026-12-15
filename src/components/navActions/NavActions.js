@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import AutoComplete from './modules/autocomplete';
 import AutoresPorLetra from "./modules/searchPoetas";
 import Login from "./modules/login";
-import { ClickAwayListener } from "@mui/material";
+import { ClickAwayListener,Tooltip } from "@mui/material";
 import { useSelector, useDispatch } from "react-redux";
 import { setOpen, setActiveButton } from "@/lib/store/searchSlice"; 
 import { useSession } from "next-auth/react"
@@ -57,36 +57,33 @@ export default function NavActions() {
       <div className={'relative ms-auto'}>
         {/* Contenedor de botones adaptado a móvil */}
         <nav id={"OrfeoActions"} className="flex items-center gap-1 sm:gap-2">
-          <Button onClick={() => handleClick("door")} 
-            className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
-              activeBtn === "door" 
-                ? "!border-onyx !text-onyx !bg-white" 
-                : "!border-transparent !text-gold !bg-marble"
-            }`}>
+           <Tooltip title="Buscador de poetas" arrow>
+            <Button onClick={() => handleClick("door")} 
+              className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
+                activeBtn === "door" 
+                  ? "!border-onyx !text-onyx !bg-white" 
+                  : "!border-transparent !text-gold !bg-marble"
+              }`}>
             <img src={'/img/icons/soplo.svg'} className="w-8 sm:w-[50px] h-auto" alt="Soplo" />
           </Button>
-          
-          <Button onClick={() => handleClick("search")} className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
+          </Tooltip>
+
+         
+          <Tooltip title="Buscador de poemas" arrow><Button onClick={() => handleClick("search")} className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
             activeBtn === "search" 
               ? "!border-onyx !text-onyx !bg-white" 
               : "!border-transparent !text-gold !bg-marble"
             }`}>
              <img src={'/img/icons/lira.svg'} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
-          </Button>
-           <Button onClick={() => handleClick("list")} className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
-            activeBtn === "list" 
-              ? "!border-onyx !text-onyx !bg-white" 
-              : "!border-transparent !text-gold !bg-marble"
-            }`}>
-             <img src={`${session ? '/img/icons/puerta_abierta.svg' : '/img/icons/puerta_cerrada.svg'}`} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
-          </Button>
+          </Button></Tooltip>
+          
           
       
         </nav>
 
         {/* Panel desplegable */}
         {open && (
-          <nav className={'shadow-lg bg-white fixed min-h-[80vh] md:min-h-[80vh] max-h-[80vh] overflow-y-auto left-0 w-full top-[var(--height-header,69px)] px-4 py-4 z-50'}>
+          <nav className={'shadow-lg bg-white fixed min-h-[80vh] md:min-h-[55vh] max-h-[90vh] overflow-y-auto left-0 w-full top-[var(--height-header,69px)] px-4 py-4 z-50'}>
             
             {/* Contenedor superior exclusivo para móvil que alinea el botón a la derecha */}
             <div className="md:hidden flex justify-end mb-2">
