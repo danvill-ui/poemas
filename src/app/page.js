@@ -40,22 +40,22 @@ export default function HomePage() {
 
     <section className={'text-onyx py-4 shadow-lg'}>
 
-      <ol className={'grid-container my-2'}>
+      <ol className={'container grid grid-cols-1 md:grid-cols-3 gap-4 w-full my-2'}>
         
-        <li className={'flex flex-col grid-col-4 text-center  p-2'}>
+        <li className={'flex flex-col items-center text-center p-2'}>
 
           <i className={'icon icon-transgresion mb-4 text-orfeo-transgresion text-9xl'} />
           <h3 className={'text-onyx text-black mb-2 uppercase text-2xl font-semibold tracking-widest font-sans'}>Transgresion</h3>
 
           <p className={' font-sans'}>Traspasar el filo que rompe el espejo de lo establecido, el acto audaz de cruzar la frontera de lo prohibido para reclamar una verdad que, aunque peligrosa, nos devuelve la libertad de definirnos más allá del sueño común.</p>
         </li>
-        <li className={'flex flex-col grid-col-4 text-center  p-2'}>
+        <li className={'flex flex-col items-center text-center p-2'}>
           <h3 className={'text-onyx text-black mb-2 uppercase text-2xl font-semibold tracking-widest font-sans'}>Katarsis</h3>
 
           <i className={'icon icon-katarsis text-9xl mb-4 text-orfeo-katarsis'} />
           <p className={'font-sans'}>Vivir en uno la tormenta necesaria que purifica el alma, el instante en que el dolor se desborda y se consume a sí mismo para dejar, tras el caos, un silencio absoluto donde por fin puedes volverte a encontrar.</p>
         </li>
-        <li className={'flex flex-col grid-col-4 text-center p-2'}>
+        <li className={'flex flex-col items-center text-center p-2'}>
 
           <i className={'icon icon-eco text-9xl mb-4 text-orfeo-eco'} />
           <h3 className={'text-onyx text-black mb-2 uppercase text-2xl font-semibold tracking-widest font-sans'}>Eco</h3>
