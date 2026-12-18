@@ -1,7 +1,4 @@
 'use client'
-
-import Numeros from "@/components/main/Numeros";
-import TrianguloSlide from "@/components/TrianguloSlide/TrianguloSlide";
 import { Button } from "@mui/material";
 import { getPoetasDestacados } from "./data/poetas";
 import { useEffect, useState } from "react";

@@ -184,24 +184,16 @@ export default function PoemLexicalEditor(props) {
 
   useEffect(() => {
     let cancelled = false;
-    const hasPrefilledVersions =
-      Array.isArray(initialWorkspace?.commits) && initialWorkspace.commits.length > 0;
-
-    //if (hasPrefilledVersions || !resolvedId) return;
 
     async function hydrate() {
       try {
         const data = await cargarPoemaEditorService(resolvedId, user?.id ?? 1);
         if (cancelled || !data) return;
-        console.log('PoemLexicalEditor: datos cargados', data);
         const list = data.commits || data.versions || [];
         const first = list[0] || null;
         const firstText = getVersionText(first);
 
-        setWorkspace({
-          ...data,
-          commits: list,
-        });
+        setWorkspace({ ...data, commits: list });
         setTitle(data.poem?.title || data.poem?.titulo || 'Poema sin título');
         setSelectedCommitId(first?.id ? String(first.id) : '');
         setDraft({
@@ -285,8 +277,6 @@ export default function PoemLexicalEditor(props) {
   const handleSave = async () => {
     if (!hasChanges || isSaving) return;
 
-    console.log(JSON.stringify(draft.plainText));
-
     setIsSaving(true);
     try {
       const saved = await guardarVersionPoemaService({
@@ -316,10 +306,7 @@ export default function PoemLexicalEditor(props) {
 
       setWorkspace({
         isNewDraft: false,
-        poem: {
-          id: nextPoemId,
-          title: nextTitle,
-        },
+        poem: { id: nextPoemId, title: nextTitle },
         commits: nextCommits,
       });
 
@@ -340,36 +327,39 @@ export default function PoemLexicalEditor(props) {
     }
   };
 
-  const initialConfig = {
-    namespace: 'PoemLexicalEditor',
-    theme: poemTheme,
-    onError: (error) => console.error('Lexical Error:', error),
-  };
+  const initialConfig = useMemo(
+    () => ({
+      namespace: 'PoemLexicalEditor',
+      theme: poemTheme,
+      onError: (error) => console.error('Lexical Error:', error),
+    }),
+    []
+  );
 
   return (
-    <div className="max-w-4xl mx-auto px-6">
+    <div className="w-full max-w-4xl mx-auto px-2 sm:px-6">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 bg-primary-20 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+        <div className="px-3 sm:px-5 py-3 bg-primary-20 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               aria-label="Título del poema"
-              className="flex-1 bg-transparent font-semibold text-slate-900 text-base focus:outline-none focus:bg-white focus:px-2 focus:py-1 focus:ring-1 focus:ring-amber-400 rounded"
+              className="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 text-base min-h-[40px] focus:outline-none focus:bg-white focus:px-2.5 focus:ring-1 focus:ring-amber-400 rounded"
             />
-            <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+            <span className="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700 shrink-0">
               {workspace.poem?.estado === 'publicado' ? 'Publicado' : 'Borrador'}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
             <select
               aria-label="Seleccionar versión"
               value={selectedCommitId}
               disabled={commits.length === 0 || isSaving}
               onChange={handleSelectVersion}
-              className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-400"
+              className="w-full sm:w-auto min-h-[42px] px-3 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-400"
             >
               {commits.length === 0 ? (
                 <option value="">Sin versiones guardadas</option>
@@ -386,7 +376,7 @@ export default function PoemLexicalEditor(props) {
               type="button"
               onClick={handlePublish}
               disabled={!currentPoemId || !selectedCommitId || isSaving}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors"
+              className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors touch-manipulation"
             >
               Publicar versión
             </button>
@@ -395,7 +385,7 @@ export default function PoemLexicalEditor(props) {
               type="button"
               onClick={handleSave}
               disabled={!hasChanges || isSaving}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center gap-1.5 transition-colors"
+              className="flex-1 sm:flex-initial min-h-[42px] px-4 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center gap-1.5 transition-colors touch-manipulation"
             >
               <Check size={14} />
               {isSaving ? 'Guardando...' : 'Guardar'}
@@ -404,13 +394,16 @@ export default function PoemLexicalEditor(props) {
         </div>
 
         <LexicalComposer initialConfig={initialConfig}>
-          <div className="relative min-h-[360px] p-6">
+          <div className="relative min-h-[300px] sm:min-h-[360px] p-3 sm:p-6">
             <RichTextPlugin
               contentEditable={
-                <ContentEditable className="min-h-[320px] outline-none text-base leading-8 text-slate-800" />
+                <ContentEditable
+                  aria-label="Cuerpo del poema"
+                  className="min-h-[260px] sm:min-h-[320px] outline-none text-base leading-8 text-slate-800 break-words [overflow-wrap:anywhere] touch-manipulation"
+                />
               }
               placeholder={
-                <div className="absolute top-6 left-6 text-slate-400 pointer-events-none italic">
+                <div className="absolute top-3 left-3 sm:top-6 sm:left-6 text-slate-400 pointer-events-none italic">
                   Escribe aquí el poema...
                 </div>
               }

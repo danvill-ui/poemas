@@ -6,12 +6,12 @@ import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { 
-  FORMAT_TEXT_COMMAND, 
-  UNDO_COMMAND, 
-  REDO_COMMAND, 
+import {
+  FORMAT_TEXT_COMMAND,
+  UNDO_COMMAND,
+  REDO_COMMAND,
   $getRoot,
-  $createTextNode
+  $createTextNode,
 } from 'lexical';
 
 import { EstrofaNode, $createEstrofaNode } from './nodes/estrofaNode';
@@ -21,14 +21,10 @@ import { EnterPlugin } from './plugins/EnterPlugin';
 import { PastePlugin } from './plugins/PastePlugin';
 
 const theme = {
-  paragraph: 'mb-4 text-lg font-normal font-sans',
+  paragraph: 'mb-4 text-base sm:text-lg font-normal font-sans leading-relaxed',
   estrofa: 'poema-estrofa mb-6 block',
-  verso: 'poema-verso block',
+  verso: 'poema-verso block break-words',
 };
-
-function onError(error) {
-  console.error(error);
-}
 
 function InitialContentPlugin() {
   const [editor] = useLexicalComposerContext();
@@ -60,41 +56,60 @@ function ToolbarPlugin() {
     });
   };
 
+  const btnBase =
+    'min-h-[44px] min-w-[44px] px-3 bg-white border border-gray-300 rounded-md active:bg-gray-200 hover:bg-gray-100 text-sm shadow-sm flex items-center justify-center shrink-0 touch-manipulation select-none';
+
   return (
-    <div className="flex items-center gap-2 border-b border-gray-200 pb-3 mb-3 bg-gray-50 p-2 rounded-t-md">
+    <div
+      role="toolbar"
+      aria-label="Formato de poema"
+      className="sticky top-0 z-10 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar border-b border-gray-200 bg-gray-50/95 backdrop-blur p-2 mb-3 rounded-t-md"
+    >
       <button
         type="button"
+        aria-label="Negrita"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => formatText('bold')}
-        className="px-3 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 font-bold text-sm shadow-sm"
+        className={`${btnBase} font-bold`}
       >
         B
       </button>
       <button
         type="button"
+        aria-label="Cursiva"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => formatText('italic')}
-        className="px-3 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 font-normal text-sm shadow-sm"
+        className={`${btnBase} italic`}
       >
         I
       </button>
       <button
         type="button"
+        aria-label="Subrayado"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => formatText('underline')}
-        className="px-3 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 underline text-sm shadow-sm"
+        className={`${btnBase} underline`}
       >
         U
       </button>
-      <div className="h-4 w-[1px] bg-gray-300 mx-1" />
+
+      <div className="h-6 w-[1px] bg-gray-300 mx-0.5 shrink-0" aria-hidden="true" />
+
       <button
         type="button"
+        aria-label="Deshacer"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
-        className="px-3 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 text-sm shadow-sm"
+        className={btnBase}
       >
         Deshacer
       </button>
       <button
         type="button"
+        aria-label="Rehacer"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
-        className="px-3 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 text-sm shadow-sm"
+        className={btnBase}
       >
         Rehacer
       </button>
@@ -106,14 +121,10 @@ export default function EditorPoema() {
   const initialConfig = {
     namespace: 'EditorPoesia',
     theme,
-    nodes: [
-      EstrofaNode,
-      VersoNode,
-    ],
+    nodes: [EstrofaNode, VersoNode],
     onError: (error) => {
-    console.error(error);
+      console.error(error);
     },
-    // Definir el estado inicial para que comience con tu estructura
     editorState: () => {
       const root = $getRoot();
       if (root.getFirstChild() === null) {
@@ -122,35 +133,44 @@ export default function EditorPoema() {
         estrofa.append(verso);
         root.append(estrofa);
       }
-    }
+    },
   };
 
   const manejarClicPalabra = (palabra) => {
-    console.log("--- PALABRA SELECCIONADA ---", palabra);
+    console.log('--- PALABRA SELECCIONADA ---', palabra);
   };
 
   const handleEditorChange = (editorState) => {
     editorState.read(() => {
       const jsonStructure = editorState.toJSON();
-      console.log("--- ESTRUCTURA JSON LEXICAL ---", JSON.stringify(jsonStructure, null, 2));
+      console.log('--- ESTRUCTURA JSON LEXICAL ---', JSON.stringify(jsonStructure, null, 2));
     });
   };
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className="editor-container border rounded-lg p-4 shadow-sm bg-white">
+      <div className="editor-container w-full max-w-full border rounded-lg p-2.5 sm:p-4 shadow-sm bg-white">
         <ToolbarPlugin />
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable className="outline-none min-h-[300px] text-lg font-normal font-sans px-2 cursor-pointer" />
-          }
-          placeholder={<div className="text-gray-400 select-none px-2">Escribe tu poema...</div>}
-          ErrorBoundary={LexicalErrorBoundary}
-        />
+        <div className="relative">
+          <RichTextPlugin
+            contentEditable={
+              <ContentEditable
+                aria-label="Cuerpo del poema"
+                className="outline-none min-h-[260px] sm:min-h-[300px] text-base sm:text-lg font-normal font-sans leading-relaxed px-2 sm:px-3 py-2 break-words [overflow-wrap:anywhere]"
+              />
+            }
+            placeholder={
+              <div className="pointer-events-none select-none text-gray-400 text-base sm:text-lg px-2 sm:px-3 py-2 absolute top-0 left-0">
+                Escribe tu poema...
+              </div>
+            }
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+        </div>
         <HistoryPlugin />
         <InitialContentPlugin />
-        <EnterPlugin/>
-        <PastePlugin/>  
+        <EnterPlugin />
+        <PastePlugin />
         <WordClickPlugin onWordClick={manejarClicPalabra} />
         <OnChangePlugin onChange={handleEditorChange} />
       </div>
