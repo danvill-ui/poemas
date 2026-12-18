@@ -9,6 +9,7 @@ import Login from "./modules/login";
 import { useSelector, useDispatch } from "react-redux";
 import { setOpen, setActiveButton, setActivePanel } from "@/lib/store/searchSlice";
 import { useSession } from "next-auth/react"
+import AuthForm from "@/app/login/AuthForm";
 
 export default function NavActions() {
   const dispatch = useDispatch();
@@ -87,6 +88,13 @@ export default function NavActions() {
             <img src="/img/icons/lira.svg" className="w-8 sm:w-[50px] h-auto" alt="Lira" />
           </Button>
         </Tooltip>
+           <Button onClick={() => handleClick("list")} className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
+            activeBtn === "list" 
+              ? "!border-onyx !text-onyx !bg-white" 
+              : "!border-transparent !text-gold !bg-marble"
+            }`}>
+             <img src={`${session ? '/img/icons/puerta_abierta.svg' : '/img/icons/puerta_cerrada.svg'}`} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
+          </Button>
       </nav>
 
       {open && (
@@ -107,7 +115,7 @@ export default function NavActions() {
 
           {activeBtn === 'search' ? <AutoComplete /> : null}
           {activeBtn === 'door' ? <AutoresPorLetra /> : null}
-          {activeBtn === 'list' ? <Login /> : null}
+          {activeBtn === 'list' ? <AuthForm /> : null}
         </nav>
       )}
     </div>

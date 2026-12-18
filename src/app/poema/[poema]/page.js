@@ -3,6 +3,8 @@ import PoemChips from "@/components/PoemChips";
 import Link from "next/link";
 import Tooltip from "@mui/material/Tooltip";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth"; // ajusta a tu ruta real
 
 const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
 
@@ -236,6 +238,17 @@ export default async function PagePoem(props) {
   const poema = await response.json();
   const poeta = responsePoeta.ok ? await responsePoeta.json() : {};
   const relacionados = responseRelacionado.ok ? await responseRelacionado.json() : [];
+  const session = await getServerSession(authOptions);
+  const currentUserId = session?.user?.id ?? null;
+
+  console.log('session:', session);
+  const esAutorDelPoema = Boolean(
+    currentUserId != null &&
+      poeta?.usuario_id != null &&
+      Number(poeta.usuario_id) === Number(currentUserId)
+  );
+
+  console.log('esAutorDelPoema:', esAutorDelPoema, 'currentUserId:', currentUserId, 'poeta.usuario_id:', poeta?.usuario_id);
 
   const color = obtenerColorEmocionalOrfeo(
     poema?.poema.eco,
@@ -279,6 +292,14 @@ export default async function PagePoem(props) {
           >
             {poema.poema.titulo}
           </h1>
+          {esAutorDelPoema && (
+            <Link
+              href={`/editor/${poema.poema.id}`}
+              className="text-center text-underline poeta flex mx-auto"
+            >
+              <i className={`ph ph-pencil ms-2 text-lg`} />
+            </Link>
+          )}
         </div>
         </div>
         <Link

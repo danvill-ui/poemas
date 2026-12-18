@@ -22,7 +22,7 @@ export default async function ExistingPoemEditorPage(props) {
   }
 
   return (
-    <main className="min-h-screen py-6">
+    <main className=" py-6">
       <PoemLexicalEditor
         poemaId={poemaId}
         initialWorkspace={workspace}

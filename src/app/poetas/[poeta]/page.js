@@ -128,6 +128,7 @@ export default async function PagePoem(props) {
     slug: poetaId,
   });
 
+  console.log('Objeto Poeta:', poeta);
   return (
     <>
       <script
@@ -156,13 +157,13 @@ export default async function PagePoem(props) {
             <nav className="text-center">
               <b className="me-2">{poeta.nombre_pais}</b>
               <small>
-                {poeta.anio_nacimiento} - {poeta.anio_fallecimiento || '-'}
+                {poeta.fecha_nacimiento} - {poeta.anio_fallecimiento || '-'}
               </small>
             </nav>
           </div>
 
           <div className="flex-1 min-w-0 w-full">
-            <BiografiaPoeta biografiaPoeta={poeta.biografia_completa} />
+            <BiografiaPoeta biografiaPoeta={poeta.biografia_completa||poeta.biografia} />
           </div>
         </div>
       </div>

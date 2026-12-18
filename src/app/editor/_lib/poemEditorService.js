@@ -1,7 +1,6 @@
 const API_BASE = (
-  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
   process.env.ORFEOAPI ||
-  ''
+  'http://localhost:4000'
 ).replace(/\/+$/, '');
 
 function parsePoemaId(rawId) {
@@ -52,7 +51,7 @@ export function crearWorkspaceVacio() {
   };
 }
 
-export async function cargarPoemaEditorService(rawPoemaId, userId = null) {
+export async function cargarPoemaEditorService(rawPoemaId, userId = 1) {
   const poemaId = parsePoemaId(rawPoemaId);
   if (!poemaId) {
     return crearWorkspaceVacio();
@@ -63,7 +62,6 @@ export async function cargarPoemaEditorService(rawPoemaId, userId = null) {
     cache: 'no-store',
   });
 
-  console.log(`Cargando poema ${poemaId}:`, poemaRes.status, poemaRes.statusText);
   if (poemaRes.status === 404) {
     return null;
   }
@@ -76,18 +74,20 @@ export async function cargarPoemaEditorService(rawPoemaId, userId = null) {
   const titulo = poemaData?.poema?.titulo || 'Poema sin título';
   const textoActual = estrofasATextoPlano(poemaData?.estrofas);
 
-  let commits = [];
-  if (userId) {
-    const query = new URLSearchParams({ userId: String(userId) });
-    const verRes = await fetch(`${API_BASE}/${poemaId}/versiones?${query.toString()}`, {
-      method: 'GET',
-      cache: 'no-store',
-    });
+  const effectiveUserId = userId ?? 1;
+  const query = new URLSearchParams({ userId: String(effectiveUserId) });
 
-    if (verRes.ok) {
-      const verData = await verRes.json();
-      commits = formatearVersiones(verData?.versions || []);
-    }
+  const verRes = await fetch(`${API_BASE}/poema/${poemaId}/versiones?${query.toString()}`, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+
+  let commits = [];
+  if (verRes.ok) {
+    const verData = await verRes.json();
+    commits = formatearVersiones(verData?.versions || []);
+  } else {
+    console.warn('Error al obtener versiones:', verRes.status, await verRes.text());
   }
 
   if (commits.length === 0 && textoActual) {
@@ -117,8 +117,8 @@ export async function guardarVersionPoemaService({
   editorStateJSON = null,
 }) {
   const cleanPoemId = parsePoemaId(poemId);
-
-  const res = await fetch(`${API_BASE}/poema/${cleanPoemId}/guardar-version`, {
+  console.log('ApiBASE ='+API_BASE);
+  const res = await fetch(`${API_BASE}/poema/guardar-version`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -131,6 +131,8 @@ export async function guardarVersionPoemaService({
     }),
   });
 
+
+  console.log(`Guardando versión para poema ${cleanPoemId}:`, res.status, res.statusText);
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data?.error || 'Error al guardar la versión');
@@ -142,4 +144,35 @@ export async function guardarVersionPoemaService({
     savedVersion: data.savedVersion,
     commits: formatearVersiones(data.versions || []),
   };
+}
+
+export async function publicarVersionPoemaService({
+  userId = 1,
+  poemId,
+  versionId = null,
+}) {
+  const cleanPoemId = parsePoemaId(poemId);
+  if (!cleanPoemId) {
+    throw new Error('ID de poema inválido para publicar');
+  }
+
+  const cleanVersionId =
+    versionId && !String(versionId).startsWith('actual-') ? Number(versionId) : null;
+
+  const res = await fetch(`${API_BASE}/poema/${cleanPoemId}/publicar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userId,
+      versionId: cleanVersionId,
+    }),
+  });
+
+  console.log(`Publicando versión para poema ${cleanPoemId}:`, res.status, res.statusText);
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || 'Error al publicar la versión');
+  }
+
+  return data;
 }

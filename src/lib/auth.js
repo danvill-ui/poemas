@@ -1,16 +1,26 @@
+import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 
-export const authConfig = {
+export const authOptions = {
   providers: [
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    }),
     CredentialsProvider({
       name: "Credentials",
       credentials: {
-        username: { label: "username", type: "text" },
-        password: { label: "password", type: "text" },
+        username: { label: "Email", type: "text" },
+        password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
+        if (!credentials?.username || !credentials?.password) {
+          return null;
+        }
+
         try {
-          const res = await fetch(`${process.env.BACK_URL}/users/login`, {
+          const apiUrl = process.env.ORFEOAPI;
+          const res = await fetch(`${apiUrl}/users/login`, { 
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -19,47 +29,89 @@ export const authConfig = {
             }),
           });
 
-          if (!res.ok) return null;
-
           const user = await res.json();
 
-          // Normalizamos los campos a lo que NextAuth espera
-          return {
-            id: user.id,
-            name: user.nombre,   // tu API devuelve "nombre"
-            email: user.email,
-          };
+          if (res.ok && user) {
+            return {
+              id: user.id.toString(),
+              name: user.name,
+              email: user.email,
+              autor: user.autor ? user.autor.id : null 
+            };
+          }
+          return null;
         } catch (error) {
-          console.error("Error al conectar con la API:", error);
+          console.error("Error al conectar con el backend:", error);
           return null;
         }
-      },
-    }),
+      }
+    })
   ],
-  pages: {
-    signIn: "/login",
-    error: "/auth/error",
+  callbacks: {
+    // 1. Se ejecuta al iniciar sesión (ideal para registrar/buscar usuarios de Google en tu API)
+    async signIn({ user, account }) {
+      if (account.provider === "google") {
+         console.log("Usuario de Google recibido:", user);
+        try {
+          const apiUrl = process.env.ORFEOAPI;
+          // Llama a un endpoint en tu backend que busque por email o cree el usuario si no existe
+          const res = await fetch(`${apiUrl}/users/google-login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: user.email,
+              name: user.name,
+              image: user.image,
+            }),
+          });
+
+          const dbUser = await res.json();
+
+          if (res.ok && dbUser) {
+            // Sobrescribimos los datos de Google con los de tu base de datos
+            user.id = dbUser.id.toString();
+            user.autor = dbUser.autor ? dbUser.autor.id : null;
+            return true;
+          }
+          return false; // Bloquea el acceso si tu API falla
+        } catch (error) {
+          console.error("Error sincronizando usuario de Google:", error);
+          return false;
+        }
+      }
+      return true;
+    },
+
+    // 2. Guarda los datos (ya sean de Credentials o de Google) en el JWT
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+        token.name = user.name;
+        token.email = user.email;
+        token.autor = user.autor ?? null; 
+      }
+      return token;
+    },
+
+    // 3. Pasa los datos del token a la sesión del cliente
+    async session({ session, token }) {
+      if (token) {
+        session.user = {
+          ...session.user,
+          id: token.id,
+          name: token.name,
+          email: token.email,
+          autor: token.autor, 
+        };
+      }
+      return session;
+    }
   },
   session: {
     strategy: "jwt",
   },
-  secret: process.env.NEXTAUTH_SECRET,
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-        token.username = user.name; // guardamos "nombre" como username
-        token.email = user.email;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (token) {
-        session.user.id = token.id;
-        session.user.username = token.username;
-        session.user.email = token.email;
-      }
-      return session;
-    },
+  pages: {
+    signIn: "/login",
   },
 };
+

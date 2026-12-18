@@ -3,6 +3,7 @@ import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { TextField,Button,Box,InputAdornment } from "@mui/material";
 import { UserCircleIcon,KeyIcon } from "@heroicons/react/24/solid";
+import AuthForm from "./AuthForm";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -15,6 +16,8 @@ export default function LoginPage() {
       callbackUrl: "/",
     });
   };
+
+  return <div className="my-auto"><AuthForm /></div>;
 
   return (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">

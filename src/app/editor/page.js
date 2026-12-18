@@ -7,12 +7,9 @@ export const dynamic = 'force-dynamic';
 export default async function NewPoemEditorPage() {
   const workspace = crearWorkspaceVacio();
 
-  return (
-    <main className="min-h-screen py-6">
-      <PoemLexicalEditor
+  return <PoemLexicalEditor
         poemaId={null}
-        initialWorkspace={workspace}
-      />
-    </main>
-  );
+        initialWorkspace={workspace}/>;
+    
+
 }

@@ -7,12 +7,21 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $createParagraphNode, $createTextNode } from 'lexical';
+import {
+  $getRoot,
+  $createParagraphNode,
+  $createTextNode,
+  $createLineBreakNode,
+  KEY_ENTER_COMMAND,
+  INSERT_LINE_BREAK_COMMAND,
+  COMMAND_PRIORITY_HIGH,
+} from 'lexical';
 import { Check } from 'lucide-react';
 
 import {
   cargarPoemaEditorService,
   guardarVersionPoemaService,
+  publicarVersionPoemaService,
 } from '../_lib/poemEditorService';
 
 const poemTheme = {
@@ -33,6 +42,45 @@ function parsePoemId(rawId) {
   const lastSegment = str.split('-').pop();
   const num = Number(lastSegment);
   return Number.isFinite(num) && num > 0 ? num : str;
+}
+
+function getVersionText(version) {
+  if (!version) return '';
+  return version.plain_text ?? version.contenido ?? '';
+}
+
+function formatVersionLabel(version, index, total) {
+  if (version?.message) return version.message;
+  if (version?.fecha_version) {
+    const d = new Date(version.fecha_version);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+  }
+  return `Versión ${total - index}`;
+}
+
+function EnterAsLineBreakPlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    return editor.registerCommand(
+      KEY_ENTER_COMMAND,
+      (event) => {
+        event?.preventDefault();
+        return editor.dispatchCommand(INSERT_LINE_BREAK_COMMAND, false);
+      },
+      COMMAND_PRIORITY_HIGH
+    );
+  }, [editor]);
+
+  return null;
 }
 
 function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded }) {
@@ -68,14 +116,20 @@ function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded
         editor.update(() => {
           const root = $getRoot();
           root.clear();
-          const lines = String(versionToLoad.plain_text ?? '').split('\n');
-          lines.forEach((line) => {
-            const p = $createParagraphNode();
-            if (line.length > 0) {
-              p.append($createTextNode(line));
+
+          const lines = String(getVersionText(versionToLoad)).split(/\r?\n/);
+          const paragraph = $createParagraphNode();
+
+          lines.forEach((line, index) => {
+            if (index > 0) {
+              paragraph.append($createLineBreakNode());
             }
-            root.append(p);
+            if (line.length > 0) {
+              paragraph.append($createTextNode(line));
+            }
           });
+
+          root.append(paragraph);
         });
       }
     } finally {
@@ -89,10 +143,13 @@ function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded
   return null;
 }
 
-export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorkspace }) {
+export default function PoemLexicalEditor(props) {
+  const { user, initialWorkspace } = props;
+  const rawPoemId = props.poemaId ?? props.poemId;
+
   const resolvedId = useMemo(
-    () => parsePoemId(poemaId ?? poemId ?? initialWorkspace?.poem?.id),
-    [poemaId, poemId, initialWorkspace?.poem?.id]
+    () => parsePoemId(rawPoemId ?? initialWorkspace?.poem?.id),
+    [rawPoemId, initialWorkspace?.poem?.id]
   );
 
   const [workspace, setWorkspace] = useState(
@@ -103,7 +160,7 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
     }
   );
 
-  const commits = workspace.commits || [];
+  const commits = workspace.commits || workspace.versions || [];
   const [selectedCommitId, setSelectedCommitId] = useState(commits[0]?.id ?? '');
 
   const selectedVersion = useMemo(() => {
@@ -111,8 +168,8 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
     return commits.find((c) => String(c.id) === String(selectedCommitId)) || commits[0];
   }, [commits, selectedCommitId]);
 
-  const baseText = selectedVersion?.plain_text || '';
-  const baseTitle = workspace.poem?.title || 'Poema sin título';
+  const baseText = getVersionText(selectedVersion);
+  const baseTitle = workspace.poem?.title || workspace.poem?.titulo || 'Poema sin título';
 
   const [title, setTitle] = useState(baseTitle);
   const [draft, setDraft] = useState({
@@ -127,19 +184,28 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
 
   useEffect(() => {
     let cancelled = false;
+    const hasPrefilledVersions =
+      Array.isArray(initialWorkspace?.commits) && initialWorkspace.commits.length > 0;
+
+    //if (hasPrefilledVersions || !resolvedId) return;
 
     async function hydrate() {
-      if (initialWorkspace || !resolvedId) return;
       try {
-        const data = await cargarPoemaEditorService(resolvedId, user?.id ?? null);
+        const data = await cargarPoemaEditorService(resolvedId, user?.id ?? 1);
         if (cancelled || !data) return;
+        console.log('PoemLexicalEditor: datos cargados', data);
+        const list = data.commits || data.versions || [];
+        const first = list[0] || null;
+        const firstText = getVersionText(first);
 
-        const first = data.commits?.[0] || null;
-        setWorkspace(data);
-        setTitle(data.poem?.title || 'Poema sin título');
-        setSelectedCommitId(first?.id ?? '');
+        setWorkspace({
+          ...data,
+          commits: list,
+        });
+        setTitle(data.poem?.title || data.poem?.titulo || 'Poema sin título');
+        setSelectedCommitId(first?.id ? String(first.id) : '');
         setDraft({
-          plainText: first?.plain_text || '',
+          plainText: firstText,
           editorStateJSON: first?.editor_state ? JSON.stringify(first.editor_state) : null,
         });
         setVersionToLoad(first);
@@ -180,7 +246,7 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
 
     const target = commits.find((c) => String(c.id) === String(nextId));
     if (target) {
-      const nextText = target.plain_text || '';
+      const nextText = getVersionText(target);
       setDraft({
         plainText: nextText,
         editorStateJSON: target.editor_state ? JSON.stringify(target.editor_state) : null,
@@ -189,48 +255,83 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
     }
   };
 
+  const handlePublish = async () => {
+    if (!currentPoemId || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const published = await publicarVersionPoemaService({
+        userId: user?.id ?? 1,
+        poemId: currentPoemId,
+        versionId: selectedCommitId || null,
+      });
+
+      setWorkspace((prev) => ({
+        ...prev,
+        poem: {
+          ...prev.poem,
+          id: published.poemId ?? currentPoemId,
+          estado: published.estado ?? 'publicado',
+          version_publicada_id: published.versionPublicada?.id ?? selectedCommitId,
+        },
+      }));
+    } catch (err) {
+      console.error('Error al publicar la versión:', err);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!hasChanges || isSaving) return;
+
+    console.log(JSON.stringify(draft.plainText));
 
     setIsSaving(true);
     try {
       const saved = await guardarVersionPoemaService({
-        userId: user?.id ?? 1, // temporal hasta activar sesión de usuario
+        userId: user?.id ?? 1,
         poemId: currentPoemId,
         titulo: title,
         contenido: draft.plainText,
         editorStateJSON: draft.editorStateJSON,
       });
 
-      const nextCommits = saved.commits?.length
-        ? saved.commits
+      const rawList = saved.commits || saved.versions || [];
+      const nextCommits = rawList.length
+        ? rawList
         : [
             {
               id: saved.savedVersion?.id ?? Date.now(),
               message: 'Versión guardada',
               plain_text: draft.plainText,
+              contenido: draft.plainText,
+              fecha_version: saved.savedVersion?.fecha_version ?? new Date().toISOString(),
               editor_state: null,
             },
           ];
 
+      const nextPoemId = saved.poemId ?? saved.poemaId ?? currentPoemId;
+      const nextTitle = saved.titulo ?? title;
+
       setWorkspace({
         isNewDraft: false,
         poem: {
-          id: saved.poemId ?? currentPoemId,
-          title: saved.titulo ?? title,
+          id: nextPoemId,
+          title: nextTitle,
         },
         commits: nextCommits,
       });
 
-      setTitle(saved.titulo ?? title);
+      setTitle(nextTitle);
       setSelectedCommitId(String(nextCommits[0].id));
       setDraft((prev) => ({
         ...prev,
-        plainText: nextCommits[0].plain_text,
+        plainText: getVersionText(nextCommits[0]),
       }));
 
-      if (typeof window !== 'undefined' && saved.poemId && !currentPoemId) {
-        window.history.replaceState(null, '', `/editor/${saved.poemId}`);
+      if (typeof window !== 'undefined' && nextPoemId && !currentPoemId) {
+        window.history.replaceState(null, '', `/editor/${nextPoemId}`);
       }
     } catch (err) {
       console.error('Error al guardar:', err);
@@ -249,13 +350,18 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
     <div className="max-w-4xl mx-auto px-6">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-5 py-3.5 bg-primary-20 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            aria-label="Título del poema"
-            className="flex-1 min-w-[200px] bg-transparent font-semibold text-slate-900 text-base focus:outline-none focus:bg-white focus:px-2 focus:py-1 focus:ring-1 focus:ring-amber-400 rounded"
-          />
+          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-label="Título del poema"
+              className="flex-1 bg-transparent font-semibold text-slate-900 text-base focus:outline-none focus:bg-white focus:px-2 focus:py-1 focus:ring-1 focus:ring-amber-400 rounded"
+            />
+            <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+              {workspace.poem?.estado === 'publicado' ? 'Publicado' : 'Borrador'}
+            </span>
+          </div>
 
           <div className="flex items-center gap-2">
             <select
@@ -270,11 +376,20 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
               ) : (
                 commits.map((commit, idx) => (
                   <option key={commit.id} value={commit.id}>
-                    {commit.message || `Versión ${commits.length - idx}`}
+                    {formatVersionLabel(commit, idx, commits.length)}
                   </option>
                 ))
               )}
             </select>
+
+            <button
+              type="button"
+              onClick={handlePublish}
+              disabled={!currentPoemId || !selectedCommitId || isSaving}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors"
+            >
+              Publicar versión
+            </button>
 
             <button
               type="button"
@@ -302,6 +417,7 @@ export default function PoemLexicalEditor({ user, poemaId, poemId, initialWorksp
               ErrorBoundary={LexicalErrorBoundary}
             />
             <HistoryPlugin />
+            <EnterAsLineBreakPlugin />
             <PoemBridgePlugin
               onTextAndStateChange={handleTextAndStateChange}
               versionToLoad={versionToLoad}
