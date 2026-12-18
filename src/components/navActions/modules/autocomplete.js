@@ -1,6 +1,16 @@
 'use client';
 
-import { TextField, Box, Avatar, Typography, CircularProgress, Chip, Skeleton, Tooltip } from "@mui/material";
+import {
+  TextField,
+  Box,
+  Avatar,
+  Typography,
+  CircularProgress,
+  Chip,
+  Skeleton,
+  Tooltip,
+  LinearProgress,
+} from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -13,10 +23,22 @@ function TemaChip({ tema, index, isSelected, onToggle }) {
 
   return (
     <Chip
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+      }}
       onClick={(e) => onToggle(e, tema)}
       icon={index === 0 ? <span className={`${iconClass} text-lg !text-white`} /> : undefined}
       onDelete={isSelected ? (e) => onToggle(e, tema) : undefined}
-      deleteIcon={<span className={`ph ph-x text-sm ${isSelected ? 'text-white' : ''}`} />}
+      deleteIcon={
+        <span
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          className={`ph ph-x text-sm ${isSelected ? 'text-white' : ''}`}
+        />
+      }
       className={`cursor-pointer ${
         isSelected
           ? '!bg-gold !text-white font-bold border border-gold'
@@ -29,34 +51,52 @@ function TemaChip({ tema, index, isSelected, onToggle }) {
 
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
-  const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy, activeButton } = useSelector((state) => state.search);
+  const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy } = useSelector(
+    (state) => state.search
+  );
   const router = useRouter();
   const inputRef = useRef(null);
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
   const isFetchingPageRef = useRef(false);
+  const lastFetchedOpenKeyRef = useRef(null);
 
-  // Búsqueda explícita solo cuando cambia la página (Scroll Infinito)
-  useEffect(() => {
-    if (page > 1) {
-      dispatch(fetchPoemas({ page, query, temas: selectedTemas }));
+  const scrollToTop = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [page, query, selectedTemas, dispatch]);
+  };
+
+  // Carga al abrir el desplegable (con o sin categoría/tema seleccionado)
+  useEffect(() => {
+    if (!open) {
+      lastFetchedOpenKeyRef.current = null;
+      return;
+    }
+
+    const openKey = `${page}|${query}|${(selectedTemas || []).join(',')}`;
+    if (lastFetchedOpenKeyRef.current === openKey) return;
+
+    lastFetchedOpenKeyRef.current = openKey;
+    dispatch(fetchPoemas({ page, query: query || '', temas: selectedTemas || [] }));
+  }, [open, page, query, selectedTemas, dispatch]);
 
   const handleChipClick = (e, el) => {
     e.stopPropagation();
     e.preventDefault();
 
+    const nuevosTemas = selectedTemas.includes(el)
+      ? selectedTemas.filter((t) => t !== el)
+      : [...selectedTemas, el];
+
     dispatch(toggleTema(el));
     dispatch(setPage(1));
     dispatch(setOpen(true));
+    scrollToTop();
 
-    const nuevosTemas = selectedTemas.includes(el)
-      ? selectedTemas.filter(t => t !== el)
-      : [...selectedTemas, el];
-
-    dispatch(fetchPoemas({ page: 1, query, temas: nuevosTemas }));
+    lastFetchedOpenKeyRef.current = `1|${query || ''}|${nuevosTemas.join(',')}`;
+    dispatch(fetchPoemas({ page: 1, query: query || '', temas: nuevosTemas }));
   };
 
   // Libera el bloqueo cuando termina la petición o cambia la página/búsqueda
@@ -90,16 +130,35 @@ export default function CustomSearchDropdown() {
     return (b[sortBy] || 0) - (a[sortBy] || 0);
   });
 
-  // Cerrar al hacer clic fuera del componente de forma segura
+  // Cerrar al hacer clic fuera del componente sin desmontar al tocar chips o tooltips
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        dispatch(setOpen(false));
+    const handlePointerDownOutside = (event) => {
+      const container = containerRef.current;
+      if (!container) return;
+
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (path.includes(container) || container.contains(event.target)) {
+        return;
       }
+
+      const target = event.target;
+      if (
+        target?.closest?.('.MuiChip-root') ||
+        target?.closest?.('.MuiTooltip-popper') ||
+        target?.closest?.('.MuiPopper-root')
+      ) {
+        return;
+      }
+
+      dispatch(setOpen(false));
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    return () => document.removeEventListener('pointerdown', handlePointerDownOutside);
   }, [dispatch]);
+
+  const isRefreshingFirstPage = loading && page === 1 && sortedOptions.length > 0;
+  const isInitialLoadingFirstPage = loading && page === 1 && sortedOptions.length === 0;
 
   return (
     <div className="container w-full relative" ref={containerRef}>
@@ -111,9 +170,21 @@ export default function CustomSearchDropdown() {
           {selectedTemas.map((tema) => (
             <Chip
               key={tema}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
               onClick={(e) => handleChipClick(e, tema)}
               onDelete={(e) => handleChipClick(e, tema)}
-              deleteIcon={<span className="ph ph-x text-white text-sm" />}
+              deleteIcon={
+                <span
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                  }}
+                  className="ph ph-x text-white text-sm"
+                />
+              }
               className="!bg-gold !text-white font-bold cursor-pointer shadow-sm"
               label={tema}
             />
@@ -131,17 +202,16 @@ export default function CustomSearchDropdown() {
           dispatch(setQuery(val));
           dispatch(setPage(1));
           dispatch(setOpen(true));
+          scrollToTop();
 
           if (debounceRef.current) clearTimeout(debounceRef.current);
           debounceRef.current = setTimeout(() => {
-            dispatch(fetchPoemas({ page: 1, query: val, temas: selectedTemas }));
+            lastFetchedOpenKeyRef.current = `1|${val}|${(selectedTemas || []).join(',')}`;
+            dispatch(fetchPoemas({ page: 1, query: val, temas: selectedTemas || [] }));
           }, 300);
         }}
         onFocus={() => {
           dispatch(setOpen(true));
-          if (options.length === 0 && !loading) {
-            dispatch(fetchPoemas({ page: 1, query, temas: selectedTemas }));
-          }
         }}
         fullWidth
         InputProps={{
@@ -150,9 +220,38 @@ export default function CustomSearchDropdown() {
       />
 
       {open && (
-        <Box sx={{ position: 'absolute', left: 0, right: 0, zIndex: 1300, borderRadius: '12px', overflow: 'hidden', boxShadow: 3, backgroundColor: '#ffffff', mt: 0.5 }}>
-          <Box sx={{ px: 2, py: 1.5, backgroundColor: '#f8f9fa', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 2 }}>
-            <Typography variant="caption" className="font-semibold text-gray-600 uppercase tracking-wider flex items-center gap-2">
+        <Box
+          onMouseDown={(e) => e.stopPropagation()}
+          sx={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            zIndex: 1300,
+            borderRadius: '12px',
+            overflow: 'hidden',
+            boxShadow: 3,
+            backgroundColor: '#ffffff',
+            mt: 0.5,
+          }}
+        >
+          <Box
+            sx={{
+              px: 2,
+              py: 1.5,
+              backgroundColor: '#f8f9fa',
+              borderBottom: '1px solid #e0e0e0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              position: 'sticky',
+              top: 0,
+              zIndex: 2,
+            }}
+          >
+            <Typography
+              variant="caption"
+              className="font-semibold text-gray-600 uppercase tracking-wider flex items-center gap-2"
+            >
               Poemas {selectedTemas.length > 0 && `(${selectedTemas.length} tema${selectedTemas.length > 1 ? 's' : ''})`}
             </Typography>
             <Typography
@@ -166,8 +265,26 @@ export default function CustomSearchDropdown() {
             </Typography>
           </Box>
 
-          <Box ref={scrollContainerRef} onScroll={handleScroll} sx={{ maxHeight: '300px', overflowY: 'auto' }}>
-            {loading && page === 1 ? (
+          {loading && (
+            <LinearProgress
+              sx={{
+                height: 2,
+                backgroundColor: 'rgba(212, 175, 55, 0.15)',
+                '& .MuiLinearProgress-bar': { backgroundColor: '#D4AF37' },
+              }}
+            />
+          )}
+
+          <Box
+            ref={scrollContainerRef}
+            onScroll={handleScroll}
+            sx={{
+              maxHeight: '300px',
+              overflowY: 'auto',
+              position: 'relative',
+            }}
+          >
+            {isInitialLoadingFirstPage ? (
               <Box sx={{ p: 0 }}>
                 {[1, 2, 3, 4, 5].map((item) => (
                   <Box
@@ -180,7 +297,7 @@ export default function CustomSearchDropdown() {
                       padding: '12px 16px',
                       borderBottom: '1px solid #e0e0e0',
                       backgroundColor: '#ffffff',
-                      pointerEvents: 'none'
+                      pointerEvents: 'none',
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexGrow: 1, minWidth: 0 }}>
@@ -195,10 +312,18 @@ export default function CustomSearchDropdown() {
               </Box>
             ) : sortedOptions.length === 0 && !loading ? (
               <Box sx={{ p: 3, textAlign: 'center' }}>
-                <Typography variant="body2" className="text-gray-500">No se encontraron versos...</Typography>
+                <Typography variant="body2" className="text-gray-500">
+                  No se encontraron versos...
+                </Typography>
               </Box>
             ) : (
-              <>
+              <Box
+                sx={{
+                  opacity: isRefreshingFirstPage ? 0.55 : 1,
+                  transition: 'opacity 160ms ease',
+                  pointerEvents: isRefreshingFirstPage ? 'none' : 'auto',
+                }}
+              >
                 {sortedOptions.map((option) => (
                   <Box
                     key={option.poema_id}
@@ -208,13 +333,30 @@ export default function CustomSearchDropdown() {
                         router.push(option.enlace_poema);
                       }
                     }}
-                    sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, padding: '12px 16px', borderBottom: '1px solid #e0e0e0', cursor: 'pointer', '&:hover': { backgroundColor: '#f3f4f6' } }}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 2,
+                      padding: '12px 16px',
+                      borderBottom: '1px solid #e0e0e0',
+                      cursor: 'pointer',
+                      '&:hover': { backgroundColor: '#f3f4f6' },
+                    }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexGrow: 1, minWidth: 0 }}>
-                      <Avatar src={option.autor_imagen} alt={option.autor_nombre} sx={{ width: 40, height: 40, flexShrink: 0 }} />
+                      <Avatar
+                        src={option.autor_imagen}
+                        alt={option.autor_nombre}
+                        sx={{ width: 40, height: 40, flexShrink: 0 }}
+                      />
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body1" className="font-serif truncate">{option.titulo_poema}</Typography>
-                        <Typography variant="caption" className="text-gray-500 truncate block">{option.autor_nombre}</Typography>
+                        <Typography variant="body1" className="font-serif truncate">
+                          {option.titulo_poema}
+                        </Typography>
+                        <Typography variant="caption" className="text-gray-500 truncate block">
+                          {option.autor_nombre}
+                        </Typography>
                       </Box>
                     </Box>
 
@@ -237,9 +379,22 @@ export default function CustomSearchDropdown() {
                       ) : null}
                     </Box>
 
-                    <Tooltip title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`} arrow>
+                    <Tooltip
+                      title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`}
+                      arrow
+                    >
                       <Box
-                        sx={{ display: { xs: 'none', md: 'flex' }, gap: 1, textAlign: 'center', flexShrink: 0, backgroundColor: obtenerColorEmocionalOrfeo(option.eco, option.transgresion, option.katarsis) }}
+                        sx={{
+                          display: { xs: 'none', md: 'flex' },
+                          gap: 1,
+                          textAlign: 'center',
+                          flexShrink: 0,
+                          backgroundColor: obtenerColorEmocionalOrfeo(
+                            option.eco,
+                            option.transgresion,
+                            option.katarsis
+                          ),
+                        }}
                         className="mx-auto rounded-lg shadow-lg p-4 bg-opacity-60"
                       />
                     </Tooltip>
@@ -254,7 +409,7 @@ export default function CustomSearchDropdown() {
                     </Typography>
                   </Box>
                 )}
-              </>
+              </Box>
             )}
           </Box>
         </Box>
