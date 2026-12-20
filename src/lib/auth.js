@@ -14,37 +14,45 @@ export const authOptions = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
-        if (!credentials?.username || !credentials?.password) {
-          return null;
-        }
+  if (!credentials?.username || !credentials?.password) {
+    return null;
+  }
 
-        try {
-          const apiUrl = process.env.ORFEOAPI;
-          const res = await fetch(`${apiUrl}/users/login`, { 
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: credentials.username,
-              password: credentials.password,
-            }),
-          });
+  const apiUrl = process.env.ORFEOAPI || process.env.NEXT_PUBLIC_ORFEOAPI_URL;
+  if (!apiUrl) {
+    console.error("Falta ORFEOAPI en las variables de entorno del servidor");
+    return null;
+  }
 
-          const user = await res.json();
+  try {
+    const res = await fetch(`${apiUrl}/users/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: credentials.username.trim().toLowerCase(),
+        password: credentials.password,
+      }),
+    });
 
-          if (res.ok && user) {
-            return {
-              id: user.id.toString(),
-              name: user.name,
-              email: user.email,
-              autor: user.autor ? user.autor.id : null 
-            };
-          }
-          return null;
-        } catch (error) {
-          console.error("Error al conectar con el backend:", error);
-          return null;
-        }
-      }
+    const data = await res.json().catch(() => null);
+    const dbUser = data?.user ?? data;
+
+    if (!res.ok || !dbUser?.id) {
+      console.error("Login rechazado por ORFEOAPI:", res.status, data);
+      return null;
+    }
+
+    return {
+      id: String(dbUser.id),
+      name: dbUser.name ?? dbUser.nombre ?? "",
+      email: dbUser.email,
+      autor: typeof dbUser.autor === "object" ? (dbUser.autor?.id ?? null) : (dbUser.autor ?? null),
+    };
+  } catch (error) {
+    console.error("Error al conectar con el backend:", error);
+    return null;
+  }
+}
     })
   ],
   callbacks: {

@@ -20,7 +20,7 @@ import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmoci
 
 function TemaChip({ tema, index, isSelected, onToggle }) {
   const iconClass = useTermIcon(tema);
-
+  
   return (
     <Chip
       onMouseDown={(e) => {

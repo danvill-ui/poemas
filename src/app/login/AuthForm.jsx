@@ -624,56 +624,62 @@ function AuthLoginRegisterForm({ redirectTo = null }) {
     setErrorMsg('');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (isSubmitting) return;
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  if (isSubmitting) return;
 
-    setErrorMsg('');
-    setIsSubmitting(true);
+  setErrorMsg('');
+  setIsSubmitting(true);
 
-    const cleanEmail = email.trim().toLowerCase();
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanNombre = nombre.trim() || cleanEmail.split('@')[0];
+  const targetUrl = redirectTo || '/';
 
-    try {
-      if (mode === 'register') {
-        const res = await fetch(`${API_URL}/users/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            nombre: nombre.trim(),
-            email: cleanEmail,
-            password,
-          }),
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setErrorMsg(data.error || 'No se pudo completar el registro.');
-          return;
-        }
-      }
-
-      const loginResult = await signIn('credentials', {
-        username: cleanEmail,
-        password,
-        redirect: false,
+  try {
+    if (mode === 'register') {
+      const res = await fetch(`${API_URL}/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: cleanNombre,
+          email: cleanEmail,
+          password,
+        }),
       });
 
-      if (loginResult?.error) {
-        setErrorMsg('Correo o contraseña incorrectos.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || 'No se pudo completar el registro.');
         return;
       }
-
-      if (redirectTo) {
-        router.push(redirectTo);
-      }
-      router.refresh();
-    } catch (err) {
-      console.error('Error en autenticación:', err);
-      setErrorMsg('Error de conexión con el servidor.');
-    } finally {
-      setIsSubmitting(false);
     }
-  };
+
+    const loginResult = await signIn('credentials', {
+      email: cleanEmail,      // revisa si tu authorize usa email o username
+      username: cleanEmail,   // déjalo solo si tu provider lo lee
+      password,
+      redirect: false,
+      callbackUrl: targetUrl,
+    });
+
+    if (!loginResult || loginResult.error) {
+      setErrorMsg(
+        mode === 'register'
+          ? 'La cuenta se creó, pero no se pudo iniciar sesión automáticamente. Revisa tu provider credentials.'
+          : 'Correo o contraseña incorrectos.'
+      );
+      return;
+    }
+
+    router.replace(targetUrl);
+    router.refresh();
+  } catch (err) {
+    console.error('Error en autenticación:', err);
+    setErrorMsg('Error de conexión con el servidor.');
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   const handleGoogleLogin = async () => {
     if (isSubmitting) return;
