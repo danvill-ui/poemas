@@ -1,9 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 
-const API_URL = process.env.NEXT_PUBLIC_ORFEOAPI_URL || 'http://localhost:4000';
+function normalizeApiUrl(raw) {
+  const fallback = 'http://localhost:4000';
+  if (!raw || typeof raw !== 'string') return fallback;
+  const cleaned = raw.trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+  return cleaned || fallback;
+}
+
+const API_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_ORFEOAPI_URL);
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MB
 
 const EMPTY_FORM = {
@@ -23,8 +30,28 @@ function toDateInputValue(value) {
   return String(value).slice(0, 10);
 }
 
+function getAutorId(autor) {
+  if (!autor) return null;
+  if (typeof autor === 'string' || typeof autor === 'number') {
+    const normalized = String(autor).trim();
+    return normalized || null;
+  }
+  if (typeof autor === 'object') {
+    const rawId = autor.id ?? autor.autor_id ?? autor.id_autor ?? null;
+    return rawId !== null && rawId !== undefined && String(rawId).trim() !== ''
+      ? String(rawId)
+      : null;
+  }
+  return null;
+}
+
+function getAutorObject(autor) {
+  return autor && typeof autor === 'object' ? autor : null;
+}
+
 function mapAutorToForm(autor, fallbackName = '') {
-  if (!autor) {
+  const autorObj = getAutorObject(autor);
+  if (!autorObj) {
     return {
       ...EMPTY_FORM,
       nombre: fallbackName || '',
@@ -32,24 +59,27 @@ function mapAutorToForm(autor, fallbackName = '') {
   }
 
   return {
-    nombre: autor.nombre ?? fallbackName ?? '',
-    imagen_url: autor.imagen_url ?? '',
-    biografia: autor.biografia ?? '',
-    biografia_resumen: autor.biografia_resumen ?? '',
-    biografia_completa: autor.biografia_completa ?? '',
-    fecha_nacimiento: toDateInputValue(autor.fecha_nacimiento),
-    fecha_fallecimiento: toDateInputValue(autor.fecha_fallecimiento),
-    nacionalidad_id: autor.nacionalidad_id ?? '',
-    wikidata_id: autor.wikidata_id ?? '',
+    nombre: autorObj.nombre ?? fallbackName ?? '',
+    imagen_url: autorObj.imagen_url ?? '',
+    biografia: autorObj.biografia ?? '',
+    biografia_resumen: autorObj.biografia_resumen ?? '',
+    biografia_completa: autorObj.biografia_completa ?? '',
+    fecha_nacimiento: toDateInputValue(autorObj.fecha_nacimiento),
+    fecha_fallecimiento: toDateInputValue(autorObj.fecha_fallecimiento),
+    nacionalidad_id: autorObj.nacionalidad_id ?? '',
+    wikidata_id: autorObj.wikidata_id ?? '',
   };
 }
 
-function buildAuthHeaders(session, { isMultipart = false } = {}) {
+function getAccessToken(session) {
+  return session?.accessToken || session?.token || session?.user?.accessToken || null;
+}
+
+function buildAuthHeaders(token, { isMultipart = false } = {}) {
   const headers = {};
   if (!isMultipart) {
     headers['Content-Type'] = 'application/json';
   }
-  const token = session?.accessToken || session?.token || session?.user?.accessToken;
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -65,13 +95,19 @@ export default function AuthenticatedComponent({
   const activeSession = sessionProp || sessionData;
   const user = userProp || activeSession?.user;
   const userId = user?.id;
+  const userName = user?.name || '';
+  const userEmail = user?.email || '';
+  const userImage = user?.image || '';
+  const accessToken = useMemo(() => getAccessToken(activeSession), [activeSession]);
+
+  const initialAutorId = getAutorId(user?.autor);
 
   const [form, setForm] = useState(() =>
-    mapAutorToForm(user?.autor, user?.name || '')
+    mapAutorToForm(user?.autor, userName)
   );
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
-  const [hasAutorRecord, setHasAutorRecord] = useState(Boolean(user?.autor?.id));
+  const [hasAutorRecord, setHasAutorRecord] = useState(Boolean(initialAutorId));
   const [showExtraFields, setShowExtraFields] = useState(true);
   const [isLoadingAutor, setIsLoadingAutor] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -89,9 +125,9 @@ export default function AuthenticatedComponent({
   }, [avatarPreview]);
 
   useEffect(() => {
-    if (status === 'loading' && !user) return;
+    if (status === 'loading' && !userId) return;
 
-    if (status === 'unauthenticated' && !user) {
+    if (status === 'unauthenticated' && !userId) {
       setIsLoadingAutor(false);
       return;
     }
@@ -108,7 +144,7 @@ export default function AuthenticatedComponent({
 
         const res = await fetch(url, {
           method: 'GET',
-          headers: buildAuthHeaders(activeSession),
+          headers: buildAuthHeaders(accessToken),
           credentials: 'include',
         });
 
@@ -117,7 +153,7 @@ export default function AuthenticatedComponent({
             setHasAutorRecord(false);
             setForm((prev) => ({
               ...EMPTY_FORM,
-              nombre: prev.nombre || user?.name || '',
+              nombre: prev.nombre || userName,
             }));
           }
           return;
@@ -128,10 +164,12 @@ export default function AuthenticatedComponent({
         }
 
         const data = await res.json();
-        const autorData = data.autor ?? data;
+        const autorPayload = data?.autor ?? data;
+        const autorId = getAutorId(autorPayload);
+
         if (!cancelled) {
-          setHasAutorRecord(Boolean(autorData?.id));
-          setForm(mapAutorToForm(autorData, user?.name || ''));
+          setHasAutorRecord(Boolean(autorId));
+          setForm(mapAutorToForm(autorPayload, userName));
         }
       } catch (err) {
         console.error('Error cargando autor:', err);
@@ -149,7 +187,7 @@ export default function AuthenticatedComponent({
     return () => {
       cancelled = true;
     };
-  }, [status, activeSession, userId, user?.name, user]);
+  }, [status, userId, userName, accessToken]);
 
   const handleChange = (field) => (e) => {
     const value = e.target.value;
@@ -213,7 +251,7 @@ export default function AuthenticatedComponent({
 
       const res = await fetch(`${API_URL}/users/me/avatar`, {
         method: 'POST',
-        headers: buildAuthHeaders(activeSession, { isMultipart: true }),
+        headers: buildAuthHeaders(accessToken, { isMultipart: true }),
         credentials: 'include',
         body: formData,
       });
@@ -268,7 +306,7 @@ export default function AuthenticatedComponent({
 
       const res = await fetch(`${API_URL}/users/me/autor`, {
         method: 'PUT',
-        headers: buildAuthHeaders(activeSession),
+        headers: buildAuthHeaders(accessToken),
         credentials: 'include',
         body: JSON.stringify(payload),
       });
@@ -279,14 +317,16 @@ export default function AuthenticatedComponent({
         return;
       }
 
-      const savedAutor = data.autor ?? data;
-      setHasAutorRecord(Boolean(savedAutor?.id));
+      const savedAutor = data?.autor ?? data;
+      const savedAutorId = getAutorId(savedAutor);
+
+      setHasAutorRecord(Boolean(savedAutorId));
       setForm(mapAutorToForm(savedAutor, cleanNombre));
       setStatusMsg('Ficha de autor guardada correctamente.');
 
       if (typeof updateSession === 'function') {
         await updateSession({
-          autor: savedAutor,
+          autor: savedAutorId ?? savedAutor,
         });
       }
     } catch (err) {
@@ -308,7 +348,7 @@ export default function AuthenticatedComponent({
     }
   };
 
-  const displayAvatarUrl = avatarPreview || form.imagen_url || user?.image || '';
+  const displayAvatarUrl = avatarPreview || form.imagen_url || userImage || '';
   const isBusy = isSaving || isUploadingAvatar;
 
   return (
@@ -319,12 +359,12 @@ export default function AuthenticatedComponent({
           {displayAvatarUrl ? (
             <img
               src={displayAvatarUrl}
-              alt={form.nombre || user?.name || 'Avatar de autor'}
+              alt={form.nombre || userName || 'Avatar de autor'}
               className="w-14 h-14 rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0"
             />
           ) : (
             <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-base font-semibold shrink-0">
-              {(form.nombre || user?.name || user?.email || 'A')
+              {(form.nombre || userName || userEmail || 'A')
                 .charAt(0)
                 .toUpperCase()}
             </div>
@@ -332,9 +372,9 @@ export default function AuthenticatedComponent({
 
           <div>
             <p className="text-sm font-semibold text-slate-900">
-              {user?.name || form.nombre || 'Usuario autenticado'}
+              {userName || form.nombre || 'Usuario autenticado'}
             </p>
-            <p className="text-xs text-slate-500">{user?.email}</p>
+            <p className="text-xs text-slate-500">{userEmail}</p>
             <span className="inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
               {hasAutorRecord ? 'Perfil de autor vinculado' : 'Sin ficha de autor aún'}
             </span>
