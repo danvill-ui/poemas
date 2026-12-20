@@ -16,6 +16,7 @@
     "@lexical/react": "^0.48.0",
     "@lexical/rich-text": "^0.48.0",
     "@mui/material": "^6.5.0",
+    "@next/third-parties": "^16.5.3",
     "@phosphor-icons/web": "^2.1.2",
     "@reduxjs/toolkit": "^2.10.1",
     "@tailwindcss/aspect-ratio": "^0.4.2",
