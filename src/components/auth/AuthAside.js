@@ -1,14 +1,33 @@
+"use client";
+
 import { useSession } from "next-auth/react";
 import { Drawer } from "@mui/material";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import MetricasPoemaForm from "./MetricasPoemasForm";
 
-const API_URL = (
-  process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
-  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
-  "https://apipoemas.onrender.com"
-).replace(/\/$/, "");
+const FALLBACK_API_URL = "https://apipoemas.onrender.com";
+
+function normalizeApiUrl(raw) {
+  if (!raw || typeof raw !== "string") return FALLBACK_API_URL;
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "").replace(/\/+$/, "");
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString().replace(/\/+$/, "");
+    }
+  } catch {
+    // Si el entorno inyecta algo no parseable o enmascarado en build, usar fallback
+  }
+  return FALLBACK_API_URL;
+}
+
+function getApiUrl() {
+  const raw =
+    process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
+    process.env.NEXT_PUBLIC_POEMAS_API_URL ||
+    FALLBACK_API_URL;
+  return normalizeApiUrl(raw);
+}
 
 const DRAWER_WIDTH = 288; // w-72
 const PEEK_PX = 10;
@@ -35,13 +54,14 @@ export default function AuthAside() {
     if (!open || !autorId) return;
 
     const controller = new AbortController();
+    const apiUrl = getApiUrl();
 
     async function fetchDatosAutor() {
       setLoadingPoemas(true);
       setErrorPoemas(null);
 
-      const urlPoeta = `${API_URL}/poeta/${autorId}`;
-      const urlPoemas = `${API_URL}/poeta/${autorId}/poemas`;
+      const urlPoeta = `${apiUrl}/poeta/${autorId}`;
+      const urlPoemas = `${apiUrl}/poeta/${autorId}/poemas`;
 
       try {
         const [resPoeta, resPoemas] = await Promise.all([
