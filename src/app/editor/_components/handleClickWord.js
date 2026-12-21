@@ -45,9 +45,10 @@ const handleWordClick = useCallback(async (rawWord) => {
 
   // 2. Ahora que ya existe en BD, consulta los endpoints de detalle en paralelo
   const [acepciones, sinonimos, antonimos, origen, personaVerbal] = await Promise.all([
-    fetchJsonSafe(`${baseUrl}/palabra/${encoded}/acepciones`, { cache: 'no-store' }),
+  
     fetchJsonSafe(`${baseUrl}/palabra/${encoded}/sinonimos`, { cache: 'no-store' }),
     fetchJsonSafe(`${baseUrl}/palabra/${encoded}/antonimos`, { cache: 'no-store' }),
+     fetchJsonSafe(`${baseUrl}/palabra/${encoded}/acepciones`, { cache: 'no-store' }),
     fetchJsonSafe(`${baseUrl}/palabra/${encoded}/origen`, { cache: 'no-store' }),
     fetchJsonSafe(`${baseUrl}/palabra/${encoded}/persona-verbal`, { cache: 'no-store' }),
   ]);

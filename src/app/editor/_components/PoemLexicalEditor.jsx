@@ -118,36 +118,41 @@ function WordClickPlugin({ onWordClick }) {
         }
       };
 
-      const extractWordAtPosition = (clientX, clientY) => {
-        const caret = getCaretPosition(clientX, clientY);
-        if (!caret) return;
+const extractWordAtPosition = (clientX, clientY) => {
+  const caret = getCaretPosition(clientX, clientY);
+  if (!caret) return;
 
-        editor.getEditorState().read(
-          () => {
-            const lexicalNode = $getNearestNodeFromDOMNode(caret.node);
-            if (!lexicalNode || !$isTextNode(lexicalNode)) return;
+  editor.getEditorState().read(
+    () => {
+      const lexicalNode = $getNearestNodeFromDOMNode(caret.node);
+      if (!lexicalNode || !$isTextNode(lexicalNode)) return;
 
-            const textContent = lexicalNode.getTextContent();
-            const offset = Math.min(Math.max(caret.offset, 0), textContent.length);
+      const textContent = lexicalNode.getTextContent();
+      const offset = Math.min(Math.max(caret.offset, 0), textContent.length);
 
-            let start = offset;
-            while (start > 0 && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(start - 1))) {
-              start--;
-            }
+      let start = offset;
+      while (start > 0 && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(start - 1))) {
+        start--;
+      }
 
-            let end = offset;
-            while (end < textContent.length && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(end))) {
-              end++;
-            }
+      let end = offset;
+      while (end < textContent.length && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(end))) {
+        end++;
+      }
 
-            const palabra = textContent.slice(start, end).trim();
-            if (palabra.length > 0) {
-              onWordClick(palabra);
-            }
-          },
-          { editor }
-        );
-      };
+      const palabra = textContent.slice(start, end).trim();
+      if (palabra.length > 0) {
+        editor.blur();
+        rootElement.blur?.();
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        onWordClick(palabra);
+      }
+    },
+    { editor }
+  );
+};
 
       const handleDoubleClick = (event) => {
         extractWordAtPosition(event.clientX, event.clientY);

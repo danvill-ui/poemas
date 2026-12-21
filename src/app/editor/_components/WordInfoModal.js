@@ -40,6 +40,8 @@ function extractRaeDetails(rae, rawWord) {
     }
   }
 
+
+
   // Buscar persona verbal si hay conjugaciones
   let personaVerbal = null;
   const target = String(rawWord || '').toLowerCase();
@@ -75,19 +77,19 @@ function extractRaeDetails(rae, rawWord) {
   }
 
   return {
-    acepciones,
     sinonimos: Array.from(sinonimosSet),
     antonimos: Array.from(antonimosSet),
+    acepciones,
     origenes,
     personaVerbal,
   };
 }
 
 export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, loading, error }) {
-  const [activeTab, setActiveTab] = useState('acepciones');
+  const [activeTab, setActiveTab] = useState('sinonimos');
 
   useEffect(() => {
-    if (isOpen) setActiveTab('acepciones');
+    if (isOpen) setActiveTab('sinonimos');
   }, [isOpen, palabra]);
 
   useEffect(() => {
@@ -99,15 +101,34 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+    useEffect(() => {
+  if (!isOpen || typeof document === 'undefined') return;
+
+  const active = document.activeElement;
+  if (active && typeof active.blur === 'function') {
+    active.blur();
+  }
+
+  // Segundo intento tras un frame para iOS Safari / Lexical
+  const rafId = requestAnimationFrame(() => {
+    const current = document.activeElement;
+    if (current && current !== document.body && typeof current.blur === 'function') {
+      current.blur();
+    }
+  });
+
+  return () => cancelAnimationFrame(rafId);
+}, [isOpen]);
+
   if (!isOpen) return null;
 
   const details = extractRaeDetails(rae, palabra);
   const notFound = rae?.encontrado === false;
 
   const tabs = [
-    { id: 'acepciones', label: `Acepciones (${details.acepciones.length})` },
     { id: 'sinonimos', label: `Sinónimos (${details.sinonimos.length})` },
     { id: 'antonimos', label: `Antónimos (${details.antonimos.length})` },
+    { id: 'acepciones', label: `Acepciones (${details.acepciones.length})` },
     { id: 'origen', label: `Origen (${details.origenes.length})` },
     { id: 'verbal', label: 'Forma verbal' },
   ];
@@ -232,15 +253,18 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
 
 const styles = {
   backdrop: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000,
-    padding: 16,
-  },
+  position: 'fixed',
+  inset: 0,
+  width: '100vw',
+  height: '100dvh',
+  backgroundColor: 'rgba(15, 23, 42, 0.55)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1000,
+  padding: 16,
+  overscrollBehavior: 'contain',
+},
   modal: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
@@ -305,6 +329,7 @@ const styles = {
     color: '#1e293b',
     fontSize: 15,
     lineHeight: 1.5,
+    maxHeight: 'calc(85vh - 120px)',
   },
   list: { margin: 0, paddingLeft: 20 },
   listItem: { marginBottom: 10 },

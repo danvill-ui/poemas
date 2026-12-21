@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { Drawer } from "@mui/material";
+import { Drawer, useMediaQuery, useTheme } from "@mui/material";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -31,6 +31,7 @@ function getApiUrl() {
 
 const DRAWER_WIDTH = 288; // w-72
 const PEEK_PX = 10;
+const MOBILE_PEEK_PX = 44;
 
 function getAutorId(autor) {
   if (!autor) return null;
@@ -40,6 +41,9 @@ function getAutorId(autor) {
 
 export default function AuthAside() {
   const { data: session } = useSession();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+
   const [open, setOpen] = useState(false);
   const [poeta, setPoeta] = useState(null);
   const [listPoemas, setListPoemas] = useState([]);
@@ -106,41 +110,103 @@ export default function AuthAside() {
   const nombreAutor = poeta?.nombre || session?.user?.name || "Autor";
   const imagenAutor = !imgError ? poeta?.imagen_url || session?.user?.image || null : null;
 
+  const mobilePaperSx = {
+    position: "fixed",
+    left: 0,
+    right: 0,
+    top: "auto",
+    bottom: 0,
+    width: "100%",
+    maxWidth: "100vw",
+    height: "auto",
+    maxHeight: "82dvh",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    border: "1px solid rgba(212, 175, 55, 0.35)",
+    borderBottom: "none",
+    overflow: "visible",
+    zIndex: 1300,
+    transform: open
+      ? "translate3d(0, 0, 0)"
+      : `translate3d(0, calc(100% - ${MOBILE_PEEK_PX}px), 0)`,
+    boxShadow: open
+      ? "0 -12px 32px rgba(0, 0, 0, 0.24)"
+      : "0 -4px 16px rgba(0, 0, 0, 0.22)",
+    transition: "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease",
+  };
+
+  const desktopPaperSx = {
+    position: "fixed",
+    left: 0,
+    right: "auto",
+    bottom: "auto",
+    top: "50%",
+    width: DRAWER_WIDTH,
+    height: "auto",
+    maxHeight: "85dvh",
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
+    border: "1px solid rgba(212, 175, 55, 0.35)",
+    borderLeft: "none",
+    overflow: "visible",
+    zIndex: 1300,
+    transform: open
+      ? "translate3d(0, -50%, 0)"
+      : `translate3d(calc(-100% + ${PEEK_PX}px), -50%, 0)`,
+    boxShadow: open
+      ? "8px 12px 32px rgba(0, 0, 0, 0.22)"
+      : "4px 0 18px rgba(0, 0, 0, 0.28)",
+    transition: "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease",
+    "&:hover": !open
+      ? {
+          transform: `translate3d(calc(-100% + ${PEEK_PX + 6}px), -50%, 0)`,
+          boxShadow: "6px 0 22px rgba(0, 0, 0, 0.34)",
+        }
+      : undefined,
+  };
+
   return (
     <Drawer
       variant="persistent"
-      anchor="left"
+      anchor={isMobile ? "bottom" : "left"}
       open={true}
       PaperProps={{
-        sx: {
-          width: DRAWER_WIDTH,
-          top: "50%",
-          height: "auto",
-          maxHeight: "85vh",
-          borderTopRightRadius: 12,
-          borderBottomRightRadius: 12,
-          border: "1px solid rgba(212, 175, 55, 0.35)",
-          borderLeft: "none",
-          overflow: "visible",
-          zIndex: 1300,
-          transform: open
-            ? "translateY(-50%) translateX(0)"
-            : `translateY(-50%) translateX(calc(-100% + ${PEEK_PX}px))`,
-          boxShadow: open
-            ? "8px 12px 32px rgba(0, 0, 0, 0.22)"
-            : "4px 0 18px rgba(0, 0, 0, 0.28)",
-          transition: "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease",
-          "&:hover": !open
-            ? {
-                transform: `translateY(-50%) translateX(calc(-100% + ${PEEK_PX + 6}px))`,
-                boxShadow: "6px 0 22px rgba(0, 0, 0, 0.34)",
-              }
-            : undefined,
-        },
+        sx: isMobile ? mobilePaperSx : desktopPaperSx,
       }}
     >
-      {/* Pestaña lateral integrada en el borde derecho del Drawer */}
-      {!open && (
+      {/* Pestaña superior en móvil (sube al clicar) */}
+      {!open && isMobile && (
+        <button
+          type="button"
+          aria-label="Abrir panel de Orfeo"
+          onClick={() => setOpen(true)}
+          style={{
+            position: "absolute",
+            top: "-32px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            width: "88px",
+            height: "32px",
+            borderTopLeftRadius: "10px",
+            borderTopRightRadius: "10px",
+            backgroundColor: "var(--color-gold)",
+            color: "#111",
+            boxShadow: "0 -4px 14px rgba(0, 0, 0, 0.22)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+            border: "none",
+          }}
+        >
+          <i className="ph ph-bold ph-arrow-up text-sm" />
+        </button>
+      )}
+
+      {/* Pestaña lateral en desktop/tablet (abre desde la izquierda) */}
+      {!open && !isMobile && (
         <button
           type="button"
           aria-label="Abrir panel de Orfeo"
@@ -168,7 +234,11 @@ export default function AuthAside() {
         </button>
       )}
 
-      <div className="p-4 w-full overflow-y-auto flex flex-col gap-5">
+      <div
+        className={`p-4 w-full flex flex-col gap-5 overflow-y-auto ${
+          isMobile ? "max-h-[calc(82dvh-1rem)]" : "max-h-[85dvh]"
+        }`}
+      >
         <div className="flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {imagenAutor ? (
@@ -197,8 +267,10 @@ export default function AuthAside() {
             </div>
           </div>
 
-          <span
-            className="ph ph-bold ph-x-circle text-sm cursor-pointer text-gray-500 hover:text-onyx transition-colors p-1 shrink-0"
+          <button
+            type="button"
+            aria-label="Cerrar panel de Orfeo"
+            className="ph ph-bold ph-x-circle text-sm cursor-pointer text-gray-500 hover:text-onyx transition-colors p-1 shrink-0 bg-transparent border-0"
             onClick={() => setOpen(false)}
           />
         </div>
