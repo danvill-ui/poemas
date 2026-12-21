@@ -116,6 +116,7 @@ export async function guardarVersionPoemaService({
   contenido,
   editorStateJSON = null,
 }) {
+  debugger
   const cleanPoemId = parsePoemaId(poemId);
   console.log('ApiBASE ='+API_BASE);
   const res = await fetch(`${API_BASE}/poema/guardar-version`, {
