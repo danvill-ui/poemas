@@ -8,6 +8,7 @@ import { useSelector } from "react-redux";
 import Link from "next/link";
 import NavActions from '@/components/navActions/NavActions';
 import AuthAside from '@/components/auth/AuthAside'
+import AuthSync from '@/app/AuthSync';
 
 // Definimos el tema fuera del componente para evitar recrearlo en cada render
 const theme = createTheme({
@@ -66,6 +67,7 @@ export default function LayoutClient({ children }) {
     <SessionProvider>
       <Provider store={store}>
         <ThemeProvider theme={theme}>
+          <AuthSync />
           <InsideLayout children={children} />
         </ThemeProvider>
       </Provider>
