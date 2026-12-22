@@ -1,28 +1,13 @@
 import Estrofa from "@/components/_Estrofa"
 import Link from "next/link"
-import { useDispatch, useSelector } from "react-redux"
-import { useEffect } from "react"
-import { setPoema, setPoemaLoading } from "@/lib/store/Slice"
 import { CircularProgress } from "@mui/material"
 import './_Poema.css'
 import { TarjetaPoemaEmocional, obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional"
 
 export default function Poema({ poema, relacionados }) {
-  const dispatch = useDispatch();
-  const { poema: poemaData, loading } = useSelector(state => state.poema); 
+  const poemaData = poema;
 
-  console.log('poemaData', poemaData)
-  useEffect(() => {
-    // Activamos el loading al iniciar o cambiar de poema
-    dispatch(setPoemaLoading(true));
-
-    if (poema) {
-      dispatch(setPoema(poema));
-    }
-  }, [poema, dispatch]);
-
-  // Si está cargando o todavía no tenemos el objeto del poema en Redux, mostramos el loading
-  if (loading || !poemaData?.estrofas || !poemaData.poema) {
+  if (!poemaData?.estrofas || !poemaData.poema) {
     return (
       <div className="flex justify-center items-center min-h-[50vh]">
         <CircularProgress color="inherit" sx={{ color: '#D4AF37' }} />
@@ -32,7 +17,6 @@ export default function Poema({ poema, relacionados }) {
   
 
   const color = obtenerColorEmocionalOrfeo(poemaData.poema.eco, poemaData.poema.transgresion, poemaData.poema.katarsis);
-  const ideas = ['transgresion', 'katarsis', 'eco'];
 
   return (
     <>

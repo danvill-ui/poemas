@@ -14,6 +14,14 @@ const API_BASE = (
     : "http://localhost:4000")
 ).replace(/\/+$/, "");
 
+function extraerAnio(valor) {
+  if (valor === null || valor === undefined) return "";
+  if (typeof valor === "number") return Number.isFinite(valor) ? String(valor) : "";
+  const texto = String(valor).trim();
+  const match = texto.match(/^(-?\d{1,4})/);
+  return match ? match[1] : "";
+}
+
 function generarSchemaPoema({ poemasData, poetaData, slug }) {
   const BASE_URL = 'https://orfeo.io';
   const urlCanonica = `${BASE_URL}/poetas/${slug}`;
@@ -137,7 +145,13 @@ export default async function PagePoem(props) {
     slug: poetaId,
   });
 
+  const anioNacimiento = extraerAnio(poeta?.fecha_nacimiento);
+  const anioFallecimiento = extraerAnio(
+    poeta?.anio_fallecimiento || poeta?.fecha_fallecimiento
+  )??'-';
+
   console.log('Objeto Poeta:', poeta);
+  console.log('Lista de Poemas:', listPoemas);
   return (
     <>
       <script
@@ -157,22 +171,25 @@ export default async function PagePoem(props) {
       <div className="container mx-auto px-4 my-6">
         <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
           <div className="flex flex-col items-center shrink-0">
-           {poeta?.imagen_url && <img
-  src={poeta.imagen_url}
-  alt={poeta.nombre || "Poeta"}
-  className="mx-auto border-4 border-gold rounded-2xl shadow-xl max-w-[200px] w-full object-cover mb-3"
-/>
-} 
+            {poeta?.imagen_url && (
+              <img
+                src={poeta.imagen_url}
+                alt={poeta.nombre || "Poeta"}
+                className="mx-auto border-4 border-gold rounded-2xl shadow-xl max-w-[200px] w-full object-cover mb-3"
+              />
+            )}
             <nav className="text-center">
               <b className="me-2">{poeta.nombre_pais}</b>
-              <small>
-                {poeta.fecha_nacimiento} - {poeta.anio_fallecimiento || '-'}
-              </small>
+              {(anioNacimiento || anioFallecimiento) && (
+                <small>
+                  {anioNacimiento || "?"} {anioFallecimiento ?' - ' : ''} {anioFallecimiento || ""}
+                </small>
+              )}
             </nav>
           </div>
 
           <div className="flex-1 min-w-0 w-full">
-            <BiografiaPoeta biografiaPoeta={poeta.biografia_completa||poeta.biografia} />
+            <BiografiaPoeta biografiaPoeta={poeta.biografia_completa ?? poeta.biografia} />
           </div>
         </div>
       </div>
@@ -212,8 +229,12 @@ export default async function PagePoem(props) {
                   <h3 className="font-bold text-onyx font-serif text-sm sm:text-base line-clamp-2 my-2">
                     {el.titulo}
                   </h3>
+                  <article className=" my-2 text-xs text-onyx/70 mb-2">
+                  {el.versos_aleatorios[0]} <br/>
+                  {el.versos_aleatorios[1]}
+                  </article>
                   <PoemChips temas={el.temas_clave} />
-                </Link>
+                </Link> 
               </li>
             );
           })}
