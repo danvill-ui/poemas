@@ -12,15 +12,24 @@ import {
   LinearProgress,
 } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 import { setQuery, toggleTema, setOpen, setPage, fetchPoemas } from "@/lib/store/searchSlice";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 
+const API_BASE = (
+  process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
+  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
+  process.env.ORFEOAPI ||
+  (process.env.NODE_ENV === "production"
+    ? "https://apipoemas.onrender.com"
+    : "http://localhost:4000")
+).replace(/\/+$/, "");
+
 function TemaChip({ tema, index, isSelected, onToggle }) {
   const iconClass = useTermIcon(tema);
-  
+
   return (
     <Chip
       onMouseDown={(e) => {
@@ -49,6 +58,62 @@ function TemaChip({ tema, index, isSelected, onToggle }) {
   );
 }
 
+function VersoAleatorioFila({ poemaId, versoInicial }) {
+  const [verso, setVerso] = useState(versoInicial ?? null);
+  const [cargando, setCargando] = useState(!versoInicial && Boolean(poemaId));
+
+  useEffect(() => {
+    if (!poemaId) return;
+    if (versoInicial) {
+      setVerso(versoInicial);
+      setCargando(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setCargando(true);
+
+    fetch(`${API_BASE}/poema/${poemaId}/verso-aleatorio`, {
+      method: "GET",
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.verso === "string") {
+          setVerso(data.verso);
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== "AbortError") {
+          console.error(`Error cargando verso para poema ${poemaId}:`, err);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCargando(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [poemaId, versoInicial]);
+
+  if (cargando) {
+    return (
+      <Typography variant="caption" className="text-gray-400 italic truncate block mt-0.5">
+        Cargando verso...
+      </Typography>
+    );
+  }
+
+  if (!verso) return null;
+
+  return (
+    <Typography variant="caption" className="text-onyx/75 italic truncate block mt-0.5">
+      «{verso}»
+    </Typography>
+  );
+}
+
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
   const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy } = useSelector(
@@ -61,6 +126,7 @@ export default function CustomSearchDropdown() {
   const debounceRef = useRef(null);
   const isFetchingPageRef = useRef(false);
   const lastFetchedOpenKeyRef = useRef(null);
+  const [versosCache, setVersosCache] = useState({});
 
   const scrollToTop = () => {
     if (scrollContainerRef.current) {
@@ -82,6 +148,53 @@ export default function CustomSearchDropdown() {
     dispatch(fetchPoemas({ page, query: query || '', temas: selectedTemas || [] }));
   }, [open, page, query, selectedTemas, dispatch]);
 
+  // Al cargar nuevos resultados, pide el verso aleatorio de cada poema que aún no esté en caché
+  useEffect(() => {
+    if (!open || !Array.isArray(options) || options.length === 0) return;
+
+    const pendientes = options
+      .map((opt) => opt?.poema_id)
+      .filter((id) => id && !optHasCachedVerso(id, versosCache));
+
+    function optHasCachedVerso(id, cache) {
+      return Object.prototype.hasOwnProperty.call(cache, id);
+    }
+
+    if (pendientes.length === 0) return;
+
+    const controller = new AbortController();
+
+    Promise.all(
+      pendientes.map(async (id) => {
+        try {
+          const res = await fetch(`${API_BASE}/poema/${id}/verso-aleatorio`, {
+            method: "GET",
+            signal: controller.signal,
+          });
+          if (!res.ok) return [id, null];
+          const data = await res.json();
+          return [id, typeof data?.verso === "string" ? data.verso : null];
+        } catch (err) {
+          if (err?.name === "AbortError") return [id, undefined];
+          return [id, null];
+        }
+      })
+    ).then((entradas) => {
+      if (controller.signal.aborted) return;
+      setVersosCache((prev) => {
+        const next = { ...prev };
+        for (const [id, verso] of entradas) {
+          if (verso !== undefined) {
+            next[id] = verso;
+          }
+        }
+        return next;
+      });
+    });
+
+    return () => controller.abort();
+  }, [open, options, versosCache]);
+
   const handleChipClick = (e, el) => {
     e.stopPropagation();
     e.preventDefault();
@@ -99,7 +212,6 @@ export default function CustomSearchDropdown() {
     dispatch(fetchPoemas({ page: 1, query: query || '', temas: nuevosTemas }));
   };
 
-  // Libera el bloqueo cuando termina la petición o cambia la página/búsqueda
   useEffect(() => {
     if (!loading) {
       isFetchingPageRef.current = false;
@@ -130,7 +242,6 @@ export default function CustomSearchDropdown() {
     return (b[sortBy] || 0) - (a[sortBy] || 0);
   });
 
-  // Cerrar al hacer clic fuera del componente sin desmontar al tocar chips o tooltips
   useEffect(() => {
     const handlePointerDownOutside = (event) => {
       const container = containerRef.current;
@@ -279,7 +390,7 @@ export default function CustomSearchDropdown() {
             ref={scrollContainerRef}
             onScroll={handleScroll}
             sx={{
-              maxHeight: '300px',
+              maxHeight: '320px',
               overflowY: 'auto',
               position: 'relative',
             }}
@@ -324,82 +435,106 @@ export default function CustomSearchDropdown() {
                   pointerEvents: isRefreshingFirstPage ? 'none' : 'auto',
                 }}
               >
-                {sortedOptions.map((option) => (
-                  <Box
-                    key={option.poema_id}
-                    onClick={() => {
-                      if (option.enlace_poema) {
-                        dispatch(setOpen(false));
-                        router.push(option.enlace_poema);
-                      }
-                    }}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 2,
-                      padding: '12px 16px',
-                      borderBottom: '1px solid #e0e0e0',
-                      cursor: 'pointer',
-                      '&:hover': { backgroundColor: '#f3f4f6' },
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexGrow: 1, minWidth: 0 }}>
-                      <Avatar
-                        src={option.autor_imagen}
-                        alt={option.autor_nombre}
-                        sx={{ width: 40, height: 40, flexShrink: 0 }}
-                      />
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body1" className="font-serif truncate">
-                          {option.titulo_poema}
-                        </Typography>
-                        <Typography variant="caption" className="text-gray-500 truncate block">
-                          {option.autor_nombre}
-                        </Typography>
-                      </Box>
-                    </Box>
+                {sortedOptions.map((option) => {
+                  const colorEmocional = obtenerColorEmocionalOrfeo(
+                    option.eco,
+                    option.transgresion,
+                    option.katarsis
+                  );
+                  const versoCacheado = Object.prototype.hasOwnProperty.call(
+                    versosCache,
+                    option.poema_id
+                  )
+                    ? versosCache[option.poema_id]
+                    : option.verso_aleatorio;
 
+                  return (
                     <Box
-                      className="hidden md:flex ms-auto me-2 content-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {option?.temas_clave?.length ? (
-                        <div className="flex flex-wrap justify-center items-center py-3 gap-2 my-auto">
-                          {option.temas_clave.map((el, index) => (
-                            <TemaChip
-                              key={el}
-                              tema={el}
-                              index={index}
-                              isSelected={selectedTemas.includes(el)}
-                              onToggle={handleChipClick}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                    </Box>
-
-                    <Tooltip
-                      title={`Eco : ${option.eco} | Transgresión : ${option.transgresion} | Katarsis : ${option.katarsis}`}
-                      arrow
+                      key={option.poema_id}
+                      onClick={() => {
+                        if (option.enlace_poema) {
+                          dispatch(setOpen(false));
+                          router.push(option.enlace_poema);
+                        }
+                      }}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 2,
+                        padding: '12px 16px',
+                        borderBottom: '1px solid #e0e0e0',
+                        cursor: 'pointer',
+                        transition: 'background-color 140ms ease',
+                        '&:hover': { backgroundColor: '#f8f6f0' },
+                      }}
                     >
                       <Box
                         sx={{
-                          display: { xs: 'none', md: 'flex' },
-                          gap: 1,
-                          textAlign: 'center',
-                          flexShrink: 0,
-                          backgroundColor: obtenerColorEmocionalOrfeo(
-                            option.eco,
-                            option.transgresion,
-                            option.katarsis
-                          ),
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 2,
+                          flex: '1 1 auto',
+                          minWidth: 0,
                         }}
-                        className="mx-auto rounded-lg shadow-lg p-4 bg-opacity-60"
-                      />
-                    </Tooltip>
-                  </Box>
-                ))}
+                      >
+                        <Avatar
+                          src={option.autor_imagen}
+                          alt={option.autor_nombre}
+                          sx={{ width: 40, height: 40, flexShrink: 0 }}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body1" className="font-serif truncate font-medium">
+                            {option.titulo_poema}
+                          </Typography>
+                          <Typography variant="caption" className="text-gray-500 truncate block">
+                            {option.autor_nombre}
+                          </Typography>
+                          <VersoAleatorioFila
+                            poemaId={option.poema_id}
+                            versoInicial={versoCacheado}
+                          />
+                        </Box>
+                      </Box>
+
+                      <Box
+                        className="hidden md:flex items-center justify-end gap-1.5 flex-wrap max-w-[42%]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {option?.temas_clave?.length
+                          ? option.temas_clave.slice(0, 3).map((el, index) => (
+                              <TemaChip
+                                key={`${option.poema_id}-${el}-${index}`}
+                                tema={el}
+                                index={index}
+                                isSelected={selectedTemas.includes(el)}
+                                onToggle={handleChipClick}
+                              />
+                            ))
+                          : null}
+                      </Box>
+
+                      <Tooltip
+                        title={`Eco: ${option.eco ?? '-'} | Transgresión: ${option.transgresion ?? '-'} | Katarsis: ${option.katarsis ?? '-'}`}
+                        arrow
+                      >
+                        <Box
+                          aria-label="Firma emocional del poema"
+                          sx={{
+                            display: { xs: 'none', md: 'flex' },
+                            width: 34,
+                            height: 34,
+                            borderRadius: '10px',
+                            flexShrink: 0,
+                            backgroundColor: colorEmocional,
+                            border: '1px solid rgba(0, 0, 0, 0.12)',
+                            boxShadow: `0 0 0 2px #fff, 0 2px 8px ${colorEmocional}55`,
+                          }}
+                        />
+                      </Tooltip>
+                    </Box>
+                  );
+                })}
 
                 {loading && page > 1 && (
                   <Box sx={{ p: 2, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5 }}>
