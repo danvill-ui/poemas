@@ -1,4 +1,4 @@
-'use client'
+'use client';
 import { useState } from "react";
 import Tooltip from "@mui/material/Tooltip";
 
@@ -56,21 +56,21 @@ export default function CabeceraPoema({ poema, color }) {
   ];
 
   return (
-    <div className="relative container flex items-center gap-3 align-items-center min-w-0 mb-3">
-      {/* Izquierda: círculo + métrica en línea */}
-      <div className="flex items-center gap-2 min-w-0">
-        <Tooltip>
+    <div className="relative container mx-auto flex flex-wrap items-center justify-center gap-3 min-w-0 mb-3">
+      {/* Círculo + métrica centrados */}
+      <div className="flex items-center justify-center gap-2 min-w-0">
+        <Tooltip title={poema?.poema?.forma_metrica?.nombre || ""}>
           <div
             className="w-6 h-6 rounded-full shadow-md flex-shrink-0"
             style={{ backgroundColor: color }}
           />
         </Tooltip>
-        <b className="text-xs sm:text-sm text-onyx/70 truncate">
+        <b className="text-xs sm:text-sm text-onyx/70 text-center truncate">
           {poema?.poema?.forma_metrica?.nombre}
         </b>
       </div>
 
-      {/* Derecha: botón de compartir */}
+      {/* Botón de compartir centrado junto al bloque anterior */}
       <div className="relative flex items-center gap-1.5 flex-shrink-0">
         <button
           type="button"

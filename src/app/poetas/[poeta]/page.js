@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import obtenerColorEmocionalPersonalizado from "@/components/functions/poemColor";
-import PoemChips from "@/components/PoemChips";
 import BiografiaPoeta from "./biografia";
+import TarjetaPoema from "@/components/TarjetaPoema";
 
 const BASE_URL = "https://orfeo.io";
 
@@ -232,53 +231,16 @@ export default async function PagePoem(props) {
         </div>
       </div>
 
-      <h2 className="container text-bold mt-8 mb-4">
+      <h2 className="container mx-auto px-4 text-bold mt-8 mb-4">
         <b>Poemas</b>
       </h2>
 
       {/* Contenedor adaptado con scroll horizontal en móvil y grid en escritorio */}
       <div className="container mx-auto px-4 my-4">
         <ul className="flex sm:grid overflow-x-auto sm:overflow-x-visible snap-x snap-mandatory sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4 sm:pb-0 scrollbar-thin">
-          {listPoemas.map((el) => {
-            const colorPoema = obtenerColorEmocionalPersonalizado(
-              el?.eco,
-              el?.transgresion,
-              el?.katarsis
-            );
-            const slugTitulo = crearSlugTitulo(el?.titulo);
-            const tooltipTexto = `eco: ${el?.eco ?? "-"} | transgresión: ${el?.transgresion ?? "-"} | katarsis: ${el?.katarsis ?? "-"}`;
-
-            return (
-              <li
-                key={el.id}
-                className="border border-gold/30 rounded-lg shadow-sm hover:shadow-md transition-shadow bg-gold/5 flex flex-col items-center text-center p-4 flex-shrink-0 sm:flex-shrink w-[40vw] sm:w-auto snap-start relative"
-              >
-                <Link
-                  href={`/poema/${slugTitulo}-${el.id}`}
-                  className="w-full flex flex-col items-center"
-                >
-                  <div
-                    title={tooltipTexto}
-                    aria-label={tooltipTexto}
-                    className="w-12 h-12 rounded-full shadow-inner my-2 border border-gold/40 flex-shrink-0"
-                    style={{ backgroundColor: colorPoema }}
-                  />
-
-                  <h3 className="font-bold text-onyx font-serif text-sm sm:text-base line-clamp-2 my-2">
-                    {el?.titulo || "Sin título"}
-                  </h3>
-
-                  {el?.verso_aleatorio && (
-                    <p className="my-2 text-xs text-onyx/70 mb-2 italic">
-                      {el.verso_aleatorio}
-                    </p>
-                  )}
-
-                  <PoemChips temas={el?.temas_clave} />
-                </Link>
-              </li>
-            );
-          })}
+          {listPoemas.map((el) => (
+            <TarjetaPoema key={el.id} poema={el} />
+          ))}
         </ul>
       </div>
     </>
