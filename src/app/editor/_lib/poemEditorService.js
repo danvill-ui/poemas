@@ -53,6 +53,7 @@ export function crearWorkspaceVacio() {
 
 export async function cargarPoemaEditorService(rawPoemaId, userId = 1) {
   const poemaId = parsePoemaId(rawPoemaId);
+  console.log('Cargando poema editor para ID:', poemaId, 'Usuario:', userId);
   if (!poemaId) {
     return crearWorkspaceVacio();
   }
@@ -116,10 +117,10 @@ export async function guardarVersionPoemaService({
   contenido,
   editorStateJSON = null,
 }) {
-  debugger
+
   const cleanPoemId = parsePoemaId(poemId);
-  console.log('ApiBASE ='+API_BASE);
-  const res = await fetch(`${API_BASE}/poema/guardar-version`, {
+  console.log('ApiBASE ='+process.env.ORFEOAPI);
+  const res = await fetch(`${process.env.ORFEOAPI}/poema/guardar-version`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
