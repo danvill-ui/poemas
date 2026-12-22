@@ -14,22 +14,42 @@ function obtenerColorTextoOptimo(hexColor) {
 }
 
 function obtenerColorEmocionalOrfeo(eco = 0, transgresion = 0, katarsis = 0) {
-  const colorEco = { r: 64, g: 224, b: 208 };         // '#40E0D0'
-  const colorTransgresion = { r: 196, g: 30, b: 58 }; // '#C41E3A'
-  const colorKatarsis = { r: 255, g: 215, b: 0 };     // '#FFD700'
+  const clamp = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(Math.max(n, 0), 100);
+  };
 
-  const e = Math.min(Math.max(eco, 0), 100);
-  const t = Math.min(Math.max(transgresion, 0), 100);
-  const k = Math.min(Math.max(katarsis, 0), 100);
+  const e = clamp(eco);
+  const t = clamp(transgresion);
+  const k = clamp(katarsis);
 
-  const sumaPesos = e + t + k;
-  if (sumaPesos === 0) return '#222222'; 
+  const suma = e + t + k;
+  if (suma === 0) return '#222222';
 
-  const r = Math.round((colorEco.r * e + colorTransgresion.r * t + colorKatarsis.r * k) / sumaPesos);
-  const g = Math.round((colorEco.g * e + colorTransgresion.g * t + colorKatarsis.g * k) / sumaPesos);
-  const b = Math.round((colorEco.b * e + colorTransgresion.b * t + colorKatarsis.b * k) / sumaPesos);
+  // Vértices más separados cromáticamente (evita que eco + katarsis = verde)
+  const palEco = { r: 28, g: 145, b: 255 };         // Azul eléctrico / cian profundo
+  const palTransgresion = { r: 225, g: 29, b: 72 }; // Rojo carmesí / frambuesa
+  const palKatarsis = { r: 250, g: 190, b: 18 };    // Oro / ámbar cálido
 
-  const toHex = (n) => n.toString(16).padStart(2, '0');
+  // Restamos el suelo común para que valores altos parecidos no se aplasten
+  const minVal = Math.min(e, t, k);
+  const diffE = Math.max(e - minVal * 0.75, 0);
+  const diffT = Math.max(t - minVal * 0.75, 0);
+  const diffK = Math.max(k - minVal * 0.75, 0);
+
+  // Potencia para que el eje dominante abra el color
+  const gamma = 2.4;
+  const wE = Math.pow(diffE + 0.5, gamma);
+  const wT = Math.pow(diffT + 0.5, gamma);
+  const wK = Math.pow(diffK + 0.5, gamma);
+  const totalW = wE + wT + wK;
+
+  const r = Math.round((palEco.r * wE + palTransgresion.r * wT + palKatarsis.r * wK) / totalW);
+  const g = Math.round((palEco.g * wE + palTransgresion.g * wT + palKatarsis.g * wK) / totalW);
+  const b = Math.round((palEco.b * wE + palTransgresion.b * wT + palKatarsis.b * wK) / totalW);
+
+  const toHex = (n) => Math.min(Math.max(n, 0), 255).toString(16).padStart(2, '0');
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
