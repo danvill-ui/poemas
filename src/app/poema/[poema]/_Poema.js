@@ -31,7 +31,7 @@ export default function Poema({ poema, relacionados }) {
       </section>
       
       <section>
-        <h2 className="container mt-5 text-bold"><b>Orfeo relaciona:</b></h2><br/>
+        <h2 className="container mt-5 text-bold"><b>Sentimientos parecidos:</b></h2><br/>
         <ol className='grid-container container mb-5'>
           {relacionados? relacionados?.map((el, index) => (
             <li key={index} className={'grid-col-3 border border-bold flex p-3 shadow-lg rounded-lg bg-gold/10 '}>

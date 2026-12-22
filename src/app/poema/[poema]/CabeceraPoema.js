@@ -1,0 +1,120 @@
+'use client'
+import { useState } from "react";
+import Tooltip from "@mui/material/Tooltip";
+
+export default function CabeceraPoema({ poema, color }) {
+  const [openMenu, setOpenMenu] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  const url = typeof window !== "undefined" ? window.location.href : "";
+  const titulo = poema?.poema?.titulo || "Poema en Orfeo";
+  const textoCompartir = `${titulo} — Orfeo`;
+
+  const compartirNativo = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: titulo, text: textoCompartir, url });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    setOpenMenu((prev) => !prev);
+  };
+
+  const copiarEnlace = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 1800);
+    } catch {
+      setOpenMenu(true);
+    }
+  };
+
+  const redes = [
+    {
+      nombre: "X / Twitter",
+      href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(textoCompartir)}&url=${encodeURIComponent(url)}`,
+    },
+    {
+      nombre: "WhatsApp",
+      href: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${textoCompartir} ${url}`)}`,
+    },
+    {
+      nombre: "Telegram",
+      href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(textoCompartir)}`,
+    },
+    {
+      nombre: "Facebook",
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+    },
+    {
+      nombre: "LinkedIn",
+      href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+    },
+  ];
+
+  return (
+    <div className="relative container flex items-center gap-3 align-items-center min-w-0 mb-3">
+      {/* Izquierda: círculo + métrica en línea */}
+      <div className="flex items-center gap-2 min-w-0">
+        <Tooltip>
+          <div
+            className="w-6 h-6 rounded-full shadow-md flex-shrink-0"
+            style={{ backgroundColor: color }}
+          />
+        </Tooltip>
+        <b className="text-xs sm:text-sm text-onyx/70 truncate">
+          {poema?.poema?.forma_metrica?.nombre}
+        </b>
+      </div>
+
+      {/* Derecha: botón de compartir */}
+      <div className="relative flex items-center gap-1.5 flex-shrink-0">
+        <button
+          type="button"
+          onClick={compartirNativo}
+          aria-label="Compartir poema"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-black/10 text-xs font-medium hover:bg-black/5 transition"
+        >
+          <span>Compartir</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setOpenMenu((prev) => !prev)}
+          aria-label="Más opciones para compartir"
+          className="p-1.5 rounded-lg border border-black/10 text-xs hover:bg-black/5 transition"
+        >
+          ▾
+        </button>
+
+        {openMenu && (
+          <div className="absolute right-0 top-full mt-2 z-30 w-48 rounded-xl border border-black/10 bg-white shadow-lg p-1.5 text-xs text-onyx">
+            <button
+              type="button"
+              onClick={copiarEnlace}
+              className="w-full text-left px-3 py-2 rounded-lg hover:bg-black/5 font-medium"
+            >
+              {copiado ? "¡Enlace copiado!" : "Copiar enlace"}
+            </button>
+            <div className="my-1 border-t border-black/10" />
+            {redes.map((red) => (
+              <a
+                key={red.nombre}
+                href={red.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpenMenu(false)}
+                className="block px-3 py-2 rounded-lg hover:bg-black/5"
+              >
+                {red.nombre}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

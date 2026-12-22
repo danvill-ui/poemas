@@ -5,6 +5,7 @@ import Tooltip from "@mui/material/Tooltip";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth"; // ajusta a tu ruta real
+import CabeceraPoema from "./CabeceraPoema";
 
 const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
 const API_BASE = (
@@ -270,6 +271,8 @@ export default async function PagePoem(props) {
     slug: params.poema,
   });
 
+  console.log('Objeto Poema:', poema);
+
   return (
     <>
       <script
@@ -284,22 +287,18 @@ export default async function PagePoem(props) {
       >
         <div className="flex items-center gap-3 ">
           
-          <div className="flex items-center gap-3 min-w-0 max-w-full">
-          <Tooltip
-            title={`eco: ${poema.poema.eco} | transgresión: ${poema.poema.transgresion} | katarsis: ${poema.poema.katarsis}`}
-            arrow
-          >
-            <div
-              className="w-6 h-6 rounded-full shadow-md flex-shrink-0"
-              style={{ backgroundColor: color }}
-            ></div>
-          </Tooltip>
+          <div className="flex items-center gap-3 min-w-0 max-w-full flex-col">
+          
           <h1
             title={poema.poema.titulo}
             className="text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[3px] leading-snug m-0 min-w-0 break-words line-clamp-4 sm:line-clamp-none"
           >
+            
             {poema.poema.titulo}
           </h1>
+     <CabeceraPoema poema={poema} color={color} esAutorDelPoema={esAutorDelPoema} />
+         
+            
           {esAutorDelPoema && (
             <Link
               href={`/editor/${poema.poema.id}`}
