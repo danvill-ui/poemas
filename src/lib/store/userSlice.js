@@ -68,7 +68,7 @@ export const fetchDatosAutor = createAsyncThunk(
 );
 
 const initialState = {
-  sessionUser: null, // { name, email, image }
+  sessionUser: null, // { id, name, email, image }
   autorId: null,
   poeta: null,
   poemas: [],
@@ -87,6 +87,7 @@ const userSlice = createSlice({
 
       state.sessionUser = nextUser
         ? {
+            id: nextUser.id ?? null,
             name: nextUser.name ?? null,
             email: nextUser.email ?? null,
             image: nextUser.image ?? null,

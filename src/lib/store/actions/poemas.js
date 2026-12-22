@@ -18,6 +18,8 @@ export const fetchPoemas = createAsyncThunk(
       // 💡 Pasamos la señal del thunk al fetch para cancelar peticiones pendientes automáticamente
       const response = await fetch(url, { signal });
       const data = await response.json();
+
+      console.log
       
       return {
         data: Array.isArray(data.data) ? data.data : [],

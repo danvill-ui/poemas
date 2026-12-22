@@ -300,7 +300,7 @@ export default function PoemLexicalEditor(props) {
   const dispatch = useDispatch();
   const { autorId, sessionUser, poeta } = useSelector((state) => state.user);
 
-  const effectiveUserId = autorId ?? user?.id ?? null;
+  const effectiveUserId = sessionUser?.id ?? user?.id ?? null;
   const authorLabel = poeta?.nombre || sessionUser?.name || user?.name || null;
 
   const resolvedId = useMemo(
