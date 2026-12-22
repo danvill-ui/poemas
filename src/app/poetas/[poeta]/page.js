@@ -230,8 +230,8 @@ export default async function PagePoem(props) {
                     {el.titulo}
                   </h3>
                   <article className=" my-2 text-xs text-onyx/70 mb-2">
-                  {el.versos_aleatorios[0]} <br/>
-                  {el.versos_aleatorios[1]}
+                  {el?.verso_aleatorio} <br/>
+                  
                   </article>
                   <PoemChips temas={el.temas_clave} />
                 </Link> 
