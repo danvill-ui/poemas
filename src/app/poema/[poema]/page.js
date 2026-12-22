@@ -7,6 +7,14 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth"; // ajusta a tu ruta real
 
 const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
+  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
+  process.env.ORFEOAPI ||
+  (process.env.NODE_ENV === "production"
+    ? "https://apipoemas.onrender.com"
+    : "http://localhost:4000")
+).replace(/\/+$/, "");
 
 function extraerTextoPoema(poemaData, p) {
   if (typeof p?.texto === "string" && p.texto.trim()) {
@@ -169,8 +177,8 @@ export async function generateMetadata(props) {
   const poemaId = params.poema.split("-")[params.poema.split("-").length - 1];
 
   try {
-    const resPoema = await fetch(`${process.env.ORFEOAPI}/poema/${poemaId}`, { cache: "no-cache" });
-    const resPoeta = await fetch(`${process.env.ORFEOAPI}/poema/${poemaId}/autor`, { cache: "no-cache" });
+    const resPoema = await fetch(`${API_BASE}/poema/${poemaId}`, { cache: "no-store" });
+    const resPoeta = await fetch(`${API_BASE}/poema/${poemaId}/autor`, { cache: "no-store" });
 
     if (!resPoema.ok || !resPoeta.ok) {
       return { title: "orfeo.io | Poema" };
@@ -224,12 +232,12 @@ export async function generateMetadata(props) {
 export default async function PagePoem(props) {
   const params = await props.params;
   const poemaId = params.poema.split("-")[params.poema.split("-").length - 1];
-  const urlPoema = `${process.env.ORFEOAPI}/poema/${poemaId}`;
-  const urlPoeta = `${process.env.ORFEOAPI}/poema/${poemaId}/autor`;
-  const urlRelacionados = `${process.env.ORFEOAPI}/poema/${poemaId}/relacionados`;
-  const response = await fetch(urlPoema, { method: "GET", cache: "no-cache" });
-  const responsePoeta = await fetch(urlPoeta, { method: "GET", cache: "no-cache" });
-  const responseRelacionado = await fetch(urlRelacionados, { method: "GET", cache: "no-cache" });
+  const urlPoema = `${API_BASE}/poema/${poemaId}`;
+  const urlPoeta = `${API_BASE}/poema/${poemaId}/autor`;
+  const urlRelacionados = `${API_BASE}/poema/${poemaId}/relacionados`;
+  const response = await fetch(urlPoema, { method: "GET", cache: "no-store" });
+  const responsePoeta = await fetch(urlPoeta, { method: "GET", cache: "no-store" });
+  const responseRelacionado = await fetch(urlRelacionados, { method: "GET", cache: "no-store" });
 
   if (!response.ok) {
     throw new Error("No se pudo cargar el poema");
