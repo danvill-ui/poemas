@@ -119,8 +119,8 @@ export async function guardarVersionPoemaService({
 }) {
 
   const cleanPoemId = parsePoemaId(poemId);
-  console.log('ApiBASE ='+process.env.ORFEOAPI);
-  const res = await fetch(`${process.env.ORFEOAPI}/poema/guardar-version`, {
+  console.log('ApiBASE ='+process.env.NEXT_PUBLIC_ORFEOAPI_URL);
+  const res = await fetch(`${process.env.NEXT_PUBLIC_ORFEOAPI_URL}/poema/guardar-version`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
