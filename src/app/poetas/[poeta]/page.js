@@ -5,6 +5,15 @@ import PoemChips from "@/components/PoemChips";
 import BiografiaPoeta from "./biografia";
 import Tooltip from "@mui/material/Tooltip";
 
+const API_BASE = (
+  process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
+  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
+  process.env.ORFEOAPI ||
+  (process.env.NODE_ENV === "production"
+    ? "https://apipoemas.onrender.com"
+    : "http://localhost:4000")
+).replace(/\/+$/, "");
+
 function generarSchemaPoema({ poemasData, poetaData, slug }) {
   const BASE_URL = 'https://orfeo.io';
   const urlCanonica = `${BASE_URL}/poetas/${slug}`;
@@ -58,7 +67,7 @@ export async function generateMetadata(props) {
   const poetaId = params.poeta;
 
   try {
-    const resPoeta = await fetch(`${process.env.ORFEOAPI}/poeta/${poetaId}`, { cache: "no-cache" });
+    const resPoeta = await fetch(`${API_BASE}/poeta/${poetaId}`, { cache: "no-store" });
     const poetaData = await resPoeta.json();
     const autor = poetaData?.nombre || "Autor anónimo";
 
@@ -103,12 +112,12 @@ export async function generateMetadata(props) {
 export default async function PagePoem(props) {
   const params = await props.params;
   const poetaId = params.poeta;
-  const urlPoeta = `${process.env.ORFEOAPI}/poeta/${poetaId}/`;
-  const urlListPoemas = `${process.env.ORFEOAPI}/poeta/${poetaId}/poemas`;
+  const urlPoeta = `${API_BASE}/poeta/${poetaId}/`;
+  const urlListPoemas = `${API_BASE}/poeta/${poetaId}/poemas`;
 
   const [response, responseList] = await Promise.all([
-    fetch(urlPoeta, { method: "GET", cache: "no-cache" }),
-    fetch(urlListPoemas, { method: "GET", cache: "no-cache" }),
+    fetch(urlPoeta, { method: "GET", cache: "no-store" }),
+    fetch(urlListPoemas, { method: "GET", cache: "no-store" }),
   ]);
 
   if (!responseList.ok) {
