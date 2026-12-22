@@ -1,6 +1,10 @@
 const API_BASE = (
+  process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
+  process.env.NEXT_PUBLIC_POEMAS_API_URL ||
   process.env.ORFEOAPI ||
-  'http://localhost:4000'
+  (process.env.NODE_ENV === 'production'
+    ? 'https://apipoemas.onrender.com'
+    : 'http://localhost:4000')
 ).replace(/\/+$/, '');
 
 function parsePoemaId(rawId) {
@@ -119,8 +123,7 @@ export async function guardarVersionPoemaService({
 }) {
 
   const cleanPoemId = parsePoemaId(poemId);
-  console.log('ApiBASE ='+process.env.NEXT_PUBLIC_ORFEOAPI_URL);
-  const res = await fetch(`${process.env.NEXT_PUBLIC_ORFEOAPI_URL}/poema/guardar-version`, {
+  const res = await fetch(`${API_BASE}/poema/guardar-version`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
