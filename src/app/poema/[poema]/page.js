@@ -235,7 +235,7 @@ export default async function PagePoem(props) {
   const poemaId = params.poema.split("-")[params.poema.split("-").length - 1];
   const urlPoema = `${API_BASE}/poema/${poemaId}`;
   const urlPoeta = `${API_BASE}/poema/${poemaId}/autor`;
-  const urlRelacionados = `${API_BASE}/poema/${poemaId}/relacionados`;
+  const urlRelacionados = `${API_BASE}/poema/${poemaId}/relacionados?distance=5`;
   const response = await fetch(urlPoema, { method: "GET", cache: "no-store" });
   const responsePoeta = await fetch(urlPoeta, { method: "GET", cache: "no-store" });
   const responseRelacionado = await fetch(urlRelacionados, { method: "GET", cache: "no-store" });

@@ -1,15 +1,29 @@
-// lib/store/searchSlice.js
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 
 const PAGE_SIZE = 5;
+
+function normalizeTemas(temas) {
+  return [...(Array.isArray(temas) ? temas : [])]
+    .map((t) => String(t).trim())
+    .filter(Boolean)
+    .sort();
+}
 
 export const fetchPoemas = createAsyncThunk(
   'search/fetchPoemas',
   async ({ page = 1, query = '', temas = [] }, { rejectWithValue, signal }) => {
     try {
       const offset = (page - 1) * PAGE_SIZE;
+
       const host = await fetch('/api/getURL', { signal });
+      if (!host.ok) {
+        return rejectWithValue(`Error al obtener la URL de la API (${host.status})`);
+      }
+
       const { orfeoApiUrl } = await host.json();
+      if (signal.aborted) {
+        return rejectWithValue({ aborted: true });
+      }
 
       let url = `${orfeoApiUrl}/poema/search?limit=${PAGE_SIZE}&offset=${offset}`;
 
@@ -17,24 +31,31 @@ export const fetchPoemas = createAsyncThunk(
         url += `&q=${encodeURIComponent(query.trim())}`;
       }
 
-      if (temas && temas.length > 0) {
-        const temasString = Array.isArray(temas) ? temas.join(',') : temas;
-        url += `&temas=${encodeURIComponent(temasString)}`;
+      const temasNormalizados = normalizeTemas(temas);
+      if (temasNormalizados.length > 0) {
+        url += `&temas=${encodeURIComponent(temasNormalizados.join(','))}`;
       }
 
       const response = await fetch(url, { signal });
+      if (!response.ok) {
+        return rejectWithValue(`Error en búsqueda de poemas (${response.status})`);
+      }
+
       const data = await response.json();
+      if (signal.aborted) {
+        return rejectWithValue({ aborted: true });
+      }
 
       return {
         data: Array.isArray(data.data) ? data.data : [],
         totalItems: data.meta?.totalItems ?? null,
-        isNewSearch: page === 1
+        isNewSearch: page === 1,
       };
     } catch (error) {
-      if (error.name === 'AbortError') {
+      if (error?.name === 'AbortError' || signal.aborted) {
         return rejectWithValue({ aborted: true });
       }
-      return rejectWithValue(error.message);
+      return rejectWithValue(error.message || 'Error desconocido');
     }
   }
 );
@@ -47,12 +68,17 @@ const searchSlice = createSlice({
     options: [],
     totalCount: 0,
     loading: false,
+    error: null,
     open: false,
     activeBtn: null,
     page: 1,
     hasMore: true,
     sortBy: null,
     currentRequestId: null,
+    // Criterio exacto que produjo `options` y `totalCount`
+    appliedQuery: '',
+    appliedTemas: [],
+    appliedPage: 0,
   },
   reducers: {
     setQuery: (state, action) => {
@@ -64,6 +90,10 @@ const searchSlice = createSlice({
         state.options = [];
         state.totalCount = 0;
         state.loading = false;
+        state.error = null;
+        state.appliedQuery = '';
+        state.appliedTemas = [];
+        state.appliedPage = 0;
       } else {
         state.loading = true;
       }
@@ -71,7 +101,7 @@ const searchSlice = createSlice({
     toggleTema: (state, action) => {
       const tema = action.payload;
       if (state.selectedTemas.includes(tema)) {
-        state.selectedTemas = state.selectedTemas.filter(t => t !== tema);
+        state.selectedTemas = state.selectedTemas.filter((t) => t !== tema);
       } else {
         state.selectedTemas.push(tema);
       }
@@ -96,6 +126,7 @@ const searchSlice = createSlice({
       state.open = action.payload;
       if (!action.payload) {
         state.activeBtn = null;
+        state.loading = false;
       }
     },
     setActiveButton: (state, action) => {
@@ -118,13 +149,18 @@ const searchSlice = createSlice({
       state.open = false;
       state.activeBtn = null;
       state.loading = false;
+      state.error = null;
       state.currentRequestId = null;
+      state.appliedQuery = '';
+      state.appliedTemas = [];
+      state.appliedPage = 0;
     },
     setActivePanel: (state, action) => {
       const btnId = action.payload; // 'search' | 'door' | 'list' | null
       if (!btnId || (state.open && state.activeBtn === btnId)) {
         state.open = false;
         state.activeBtn = null;
+        state.loading = false;
       } else {
         state.open = true;
         state.activeBtn = btnId;
@@ -135,69 +171,52 @@ const searchSlice = createSlice({
     builder
       .addCase(fetchPoemas.pending, (state, action) => {
         state.loading = true;
+        state.error = null;
         state.currentRequestId = action.meta.requestId;
       })
       .addCase(fetchPoemas.fulfilled, (state, action) => {
-        if (action.meta.requestId !== state.currentRequestId) {
-          return;
-        }
+        if (state.currentRequestId !== action.meta.requestId) return;
+
+        const { data, totalItems, isNewSearch } = action.payload;
+        const { query = '', temas = [], page = 1 } = action.meta.arg || {};
+
+        state.options = isNewSearch ? data : [...state.options, ...data];
+        state.totalCount = totalItems ?? state.options.length;
+        state.hasMore =
+          totalItems !== null
+            ? state.options.length < totalItems
+            : data.length === PAGE_SIZE;
+
+        state.appliedQuery = (query ?? '').trim().toLowerCase();
+        state.appliedTemas = normalizeTemas(temas);
+        state.appliedPage = page;
 
         state.loading = false;
-        const { data, totalItems, isNewSearch } = action.payload;
-
-        if (isNewSearch) {
-          state.options = data;
-          state.totalCount = totalItems !== null ? totalItems : data.length;
-        } else {
-          // Evita duplicados por poema_id si llegan repetidos entre páginas
-          const existingIds = new Set(state.options.map((item) => item.poema_id));
-          const uniqueNewData = data.filter((item) => !existingIds.has(item.poema_id));
-          state.options = [...state.options, ...uniqueNewData];
-
-          if (totalItems !== null) {
-            state.totalCount = totalItems;
-          } else {
-            state.totalCount = state.options.length;
-          }
-        }
-
-        if (totalItems !== null) {
-          state.hasMore = data.length > 0 && state.options.length < state.totalCount;
-        } else {
-          state.hasMore = data.length === PAGE_SIZE;
-        }
-
-        // Solo abrir automáticamente si es una búsqueda nueva (página 1) y el usuario ya está interactuando
-        if (isNewSearch && (state.activeBtn === 'search' || state.query.trim() || state.selectedTemas.length > 0)) {
-        state.open = true;
-        state.activeBtn = 'search';
-}
+        state.currentRequestId = null;
       })
       .addCase(fetchPoemas.rejected, (state, action) => {
-        if (action.payload?.aborted) {
-          return;
-        }
-
-        if (action.meta.requestId !== state.currentRequestId) {
-          return;
-        }
+        if (state.currentRequestId !== action.meta.requestId) return;
 
         state.loading = false;
-        console.error("🔥 Error capturado en fetchPoemas:", action.payload || action.error);
+        state.currentRequestId = null;
+
+        if (!action.payload?.aborted && !action.meta.aborted) {
+          state.error = action.payload || action.error?.message;
+        }
       });
   },
 });
 
-export const { 
-  setQuery, 
+export const {
+  setQuery,
   toggleTema,
-  setSelectedTemas, 
-  setOpen, 
-  setActiveButton, 
-  setPage, 
-  setSortBy, 
+  setSelectedTemas,
+  setOpen,
+  setActiveButton,
+  setPage,
+  setSortBy,
   clearSearch,
-  setActivePanel 
+  setActivePanel,
 } = searchSlice.actions;
 
 export default searchSlice.reducer;

@@ -3,7 +3,7 @@ import Poema from "./_Poema";
 
 export default function ContentPoem(props){
     const {poema,relacionados}=props
-    console.log('poema',poema)
-return <Poema poema={poema} relacionados={relacionados}/>   
+    console.log('relacionados',relacionados)
+return <Poema poema={poema} relacionados={relacionados} {...props}/>   
 
 }

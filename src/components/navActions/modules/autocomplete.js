@@ -12,7 +12,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 import { setQuery, toggleTema, setOpen, setPage, fetchPoemas } from "@/lib/store/searchSlice";
@@ -29,12 +29,17 @@ const API_BASE = (
 
 const DEBOUNCE_MS = 450;
 
-function buildSearchKey(targetPage, targetQuery, targetTemas) {
-  return `${targetPage}|${targetQuery}|${(targetTemas || []).join(',')}`;
+function normalizeTemas(temas) {
+  return [...(Array.isArray(temas) ? temas : [])]
+    .map((t) => String(t).trim())
+    .filter(Boolean)
+    .sort();
 }
 
-function hasCachedVerso(id, cache) {
-  return Object.prototype.hasOwnProperty.call(cache, id);
+function buildCriteriaKey(targetQuery, targetTemas) {
+  const q = (targetQuery ?? '').trim().toLowerCase();
+  const temasKey = normalizeTemas(targetTemas).join(',');
+  return `${q}|${temasKey}`;
 }
 
 function TemaChip({ tema, index, isSelected, onToggle }) {
@@ -70,11 +75,11 @@ function TemaChip({ tema, index, isSelected, onToggle }) {
 
 function VersoAleatorioFila({ poemaId, versoInicial }) {
   const [verso, setVerso] = useState(versoInicial ?? null);
-  const [cargando, setCargando] = useState(!versoInicial && Boolean(poemaId));
+  const [cargando, setCargando] = useState(versoInicial === undefined && Boolean(poemaId));
 
   useEffect(() => {
     if (!poemaId) return;
-    if (versoInicial) {
+    if (versoInicial !== undefined) {
       setVerso(versoInicial);
       setCargando(false);
       return;
@@ -126,98 +131,171 @@ function VersoAleatorioFila({ poemaId, versoInicial }) {
 
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
-  const { query, selectedTemas, options, totalCount, loading, open, page, hasMore, sortBy } = useSelector(
-    (state) => state.search
-  );
+  const {
+    query,
+    selectedTemas,
+    options,
+    totalCount,
+    loading,
+    open,
+    page,
+    hasMore,
+    sortBy,
+    appliedQuery,
+    appliedTemas,
+    appliedPage,
+  } = useSelector((state) => state.search);
   const router = useRouter();
+
   const inputRef = useRef(null);
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
-  const isFetchingPageRef = useRef(false);
   const isComposingRef = useRef(false);
-  const lastFetchedKeyRef = useRef(null);
-  const lastDispatchedSearchKeyRef = useRef(null);
-  const [versosCache, setVersosCache] = useState({});
 
-  const scrollToTop = () => {
+  // Promesas separadas: búsquedas por palabra/tema vs. paginación por scroll
+  const activeSearchPromiseRef = useRef(null);
+  const activePaginationPromiseRef = useRef(null);
+  const inFlightSearchKeyRef = useRef(null);
+
+  const versosCacheRef = useRef({});
+  const inFlightVersosRef = useRef(new Set());
+  const [, setVersosVersion] = useState(0);
+
+  const abortQuerySearch = useCallback(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (activeSearchPromiseRef.current?.abort) {
+      activeSearchPromiseRef.current.abort();
+      activeSearchPromiseRef.current = null;
+    }
+    inFlightSearchKeyRef.current = null;
+  }, []);
+
+  const closeDropdown = useCallback(() => {
+    // Cancela debounce y búsqueda por palabra pendiente, pero NO aborta activePaginationPromiseRef
+    abortQuerySearch();
+    dispatch(setOpen(false));
+  }, [abortQuerySearch, dispatch]);
+
+  const openDropdown = useCallback(() => {
+    dispatch(setOpen(true));
+  }, [dispatch]);
+
+  const scrollToTop = useCallback(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  };
+  }, []);
 
-  const triggerSearch = (targetPage, targetQuery, targetTemas) => {
-    const normalizedQuery = targetQuery ?? '';
-    const temasList = targetTemas || [];
-    const key = buildSearchKey(targetPage, normalizedQuery, temasList);
+  const startFetch = useCallback(
+    (targetPage, targetQuery, targetTemas, { isPagination = false } = {}) => {
+      const normalizedQuery = (targetQuery ?? '').trim();
+      const temasList = normalizeTemas(targetTemas);
+      const key = `${targetPage}|${buildCriteriaKey(normalizedQuery, temasList)}`;
 
-    lastFetchedKeyRef.current = key;
-    if (targetPage === 1) {
-      lastDispatchedSearchKeyRef.current = key;
-    }
+      if (isPagination) {
+        if (activePaginationPromiseRef.current) return;
+      } else {
+        if (inFlightSearchKeyRef.current === key) return;
+        if (activeSearchPromiseRef.current?.abort) {
+          activeSearchPromiseRef.current.abort();
+        }
+        inFlightSearchKeyRef.current = key;
+      }
 
-    dispatch(fetchPoemas({ page: targetPage, query: normalizedQuery, temas: temasList }));
-  };
+      const promise = dispatch(
+        fetchPoemas({ page: targetPage, query: normalizedQuery, temas: temasList })
+      );
 
-  // Carga al abrir el desplegable o al paginar (NO se dispara en cada tecla de `query`)
+      if (isPagination) {
+        activePaginationPromiseRef.current = promise;
+      } else {
+        activeSearchPromiseRef.current = promise;
+      }
+
+      promise.finally?.(() => {
+        if (isPagination) {
+          if (activePaginationPromiseRef.current === promise) {
+            activePaginationPromiseRef.current = null;
+          }
+        } else if (activeSearchPromiseRef.current === promise) {
+          activeSearchPromiseRef.current = null;
+          if (inFlightSearchKeyRef.current === key) {
+            inFlightSearchKeyRef.current = null;
+          }
+        }
+      });
+    },
+    [dispatch]
+  );
+
+  const scheduleQuerySearch = useCallback(
+    (nextQuery, nextTemas) => {
+      abortQuerySearch();
+      debounceRef.current = setTimeout(() => {
+        if (isComposingRef.current) return;
+        dispatch(setPage(1));
+        scrollToTop();
+        startFetch(1, nextQuery, nextTemas, { isPagination: false });
+      }, DEBOUNCE_MS);
+    },
+    [abortQuerySearch, dispatch, scrollToTop, startFetch]
+  );
+
+  // Al desmontar, aborta búsqueda por palabra/debounce (deja intacta paginación si está en vuelo)
   useEffect(() => {
-    if (!open) {
-      lastFetchedKeyRef.current = null;
-      return;
-    }
+    return () => {
+      abortQuerySearch();
+    };
+  }, [abortQuerySearch]);
 
-    const normalizedQuery = query ?? '';
-    const key = buildSearchKey(page, normalizedQuery, selectedTemas);
-    if (lastFetchedKeyRef.current === key) return;
-
-    if (page === 1 && lastDispatchedSearchKeyRef.current === key) {
-      lastFetchedKeyRef.current = key;
-      return;
-    }
-
-    lastFetchedKeyRef.current = key;
-    dispatch(fetchPoemas({ page, query: normalizedQuery, temas: selectedTemas || [] }));
-  }, [open, page, selectedTemas, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Búsqueda debounced: se ejecuta solo cuando el usuario deja de escribir
+  // Al abrir: solo busca si Redux no tiene ya resultados para (query, selectedTemas, page)
   useEffect(() => {
     if (!open) return;
 
-    const normalizedQuery = query ?? '';
-    const key = buildSearchKey(1, normalizedQuery, selectedTemas);
+    const currentCriteria = buildCriteriaKey(query, selectedTemas);
+    const appliedCriteria = buildCriteriaKey(appliedQuery, appliedTemas);
+    const hasMatchingResults =
+      options.length > 0 &&
+      currentCriteria === appliedCriteria &&
+      appliedPage >= page;
 
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
+    if (hasMatchingResults || inFlightSearchKeyRef.current || activePaginationPromiseRef.current) {
+      return;
     }
 
-    debounceRef.current = setTimeout(() => {
-      if (isComposingRef.current) return;
-      if (lastDispatchedSearchKeyRef.current === key) return;
+    startFetch(page, query, selectedTemas, { isPagination: false });
+  }, [
+    open,
+    page,
+    query,
+    selectedTemas,
+    appliedQuery,
+    appliedTemas,
+    appliedPage,
+    options.length,
+    startFetch,
+  ]);
 
-      lastDispatchedSearchKeyRef.current = key;
-      lastFetchedKeyRef.current = key;
-      dispatch(setPage(1));
-      scrollToTop();
-      dispatch(fetchPoemas({ page: 1, query: normalizedQuery, temas: selectedTemas || [] }));
-    }, DEBOUNCE_MS);
-
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-    };
-  }, [query, open, selectedTemas, dispatch]);
-
-  // Al cargar nuevos resultados, pide el verso aleatorio de cada poema que aún no esté en caché
+  // Carga de versos aleatorios en lote sin re-disparar por `versosCache`
   useEffect(() => {
-    if (!open || !Array.isArray(options) || options.length === 0) return;
+    if (!Array.isArray(options) || options.length === 0) return;
 
     const pendientes = options
       .map((opt) => opt?.poema_id)
-      .filter((id) => id && !hasCachedVerso(id, versosCache));
+      .filter(
+        (id) =>
+          id &&
+          !Object.prototype.hasOwnProperty.call(versosCacheRef.current, id) &&
+          !inFlightVersosRef.current.has(id)
+      );
 
     if (pendientes.length === 0) return;
 
+    pendientes.forEach((id) => inFlightVersosRef.current.add(id));
     const controller = new AbortController();
 
     Promise.all(
@@ -233,31 +311,36 @@ export default function CustomSearchDropdown() {
         } catch (err) {
           if (err?.name === "AbortError") return [id, undefined];
           return [id, null];
+        } finally {
+          inFlightVersosRef.current.delete(id);
         }
       })
     ).then((entradas) => {
       if (controller.signal.aborted) return;
-      setVersosCache((prev) => {
-        const next = { ...prev };
-        for (const [id, verso] of entradas) {
-          if (verso !== undefined) {
-            next[id] = verso;
-          }
+
+      let changed = false;
+      for (const [id, verso] of entradas) {
+        if (verso !== undefined && versosCacheRef.current[id] !== verso) {
+          versosCacheRef.current[id] = verso;
+          changed = true;
         }
-        return next;
-      });
+      }
+      if (changed) {
+        setVersosVersion((v) => v + 1);
+      }
     });
 
-    return () => controller.abort();
-  }, [open, options, versosCache]);
+    return () => {
+      controller.abort();
+      pendientes.forEach((id) => inFlightVersosRef.current.delete(id));
+    };
+  }, [options]);
 
   const handleChipClick = (e, el) => {
     e.stopPropagation();
     e.preventDefault();
 
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
+    abortQuerySearch();
 
     const nuevosTemas = selectedTemas.includes(el)
       ? selectedTemas.filter((t) => t !== el)
@@ -265,17 +348,11 @@ export default function CustomSearchDropdown() {
 
     dispatch(toggleTema(el));
     dispatch(setPage(1));
-    dispatch(setOpen(true));
+    openDropdown();
     scrollToTop();
 
-    triggerSearch(1, query || '', nuevosTemas);
+    startFetch(1, query, nuevosTemas, { isPagination: false });
   };
-
-  useEffect(() => {
-    if (!loading) {
-      isFetchingPageRef.current = false;
-    }
-  }, [loading, page, query, selectedTemas]);
 
   const handleScroll = (e) => {
     const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
@@ -286,14 +363,16 @@ export default function CustomSearchDropdown() {
       distanceToBottom > threshold ||
       !hasMore ||
       loading ||
-      isFetchingPageRef.current ||
+      inFlightSearchKeyRef.current ||
+      activePaginationPromiseRef.current ||
       options.length === 0
     ) {
       return;
     }
 
-    isFetchingPageRef.current = true;
-    dispatch(setPage(page + 1));
+    const nextPage = page + 1;
+    dispatch(setPage(nextPage));
+    startFetch(nextPage, query, selectedTemas, { isPagination: true });
   };
 
   const sortedOptions = [...options].sort((a, b) => {
@@ -320,12 +399,12 @@ export default function CustomSearchDropdown() {
         return;
       }
 
-      dispatch(setOpen(false));
+      closeDropdown();
     };
 
     document.addEventListener('pointerdown', handlePointerDownOutside);
     return () => document.removeEventListener('pointerdown', handlePointerDownOutside);
-  }, [dispatch]);
+  }, [closeDropdown]);
 
   const isRefreshingFirstPage = loading && page === 1 && sortedOptions.length > 0;
   const isInitialLoadingFirstPage = loading && page === 1 && sortedOptions.length === 0;
@@ -370,35 +449,39 @@ export default function CustomSearchDropdown() {
         onChange={(e) => {
           const val = e.target.value;
           dispatch(setQuery(val));
-          dispatch(setOpen(true));
+          openDropdown();
+          scheduleQuerySearch(val, selectedTemas);
         }}
         onCompositionStart={() => {
           isComposingRef.current = true;
         }}
         onCompositionEnd={(e) => {
           isComposingRef.current = false;
-          dispatch(setQuery(e.target.value));
+          const val = e.target.value;
+          dispatch(setQuery(val));
+          openDropdown();
+          scheduleQuerySearch(val, selectedTemas);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (debounceRef.current) {
-              clearTimeout(debounceRef.current);
-            }
+            abortQuerySearch();
             dispatch(setPage(1));
-            dispatch(setOpen(true));
+            openDropdown();
             scrollToTop();
-            triggerSearch(1, query || '', selectedTemas);
+            startFetch(1, query, selectedTemas, { isPagination: false });
           } else if (e.key === 'Escape') {
-            dispatch(setOpen(false));
+            closeDropdown();
           }
         }}
         onFocus={() => {
-          dispatch(setOpen(true));
+          openDropdown();
         }}
         fullWidth
-        InputProps={{
-          className: "!font-sans text-onyx border-2 !border-gold rounded-full py-1 px-4 my-3 bg-white"
+        slotProps={{
+          input: {
+            className: "!font-sans text-onyx border-2 !border-gold rounded-full py-1 px-4 my-3 bg-white",
+          },
         }}
       />
 
@@ -513,8 +596,12 @@ export default function CustomSearchDropdown() {
                     option.transgresion,
                     option.katarsis
                   );
-                  const versoCacheado = hasCachedVerso(option.poema_id, versosCache)
-                    ? versosCache[option.poema_id]
+                  const tieneCache = Object.prototype.hasOwnProperty.call(
+                    versosCacheRef.current,
+                    option.poema_id
+                  );
+                  const versoCacheado = tieneCache
+                    ? versosCacheRef.current[option.poema_id]
                     : option.verso_aleatorio;
 
                   return (
@@ -522,7 +609,7 @@ export default function CustomSearchDropdown() {
                       key={option.poema_id}
                       onClick={() => {
                         if (option.enlace_poema) {
-                          dispatch(setOpen(false));
+                          closeDropdown();
                           router.push(option.enlace_poema);
                         }
                       }}

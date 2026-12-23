@@ -18,6 +18,7 @@ export default function Poema({ poema, relacionados, esAutordelPoema }) {
 
   const color = obtenerColorEmocionalOrfeo(poemaData.poema.eco, poemaData.poema.transgresion, poemaData.poema.katarsis);
 
+  console.log('relacionados',relacionados)
   return (
     <>
       <section className="text-center mb-9 md:text-center font-sans text-onyx text-2xl p-3" >

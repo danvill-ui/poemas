@@ -44,7 +44,6 @@ export default function PoemaForm() {
             texto: editorStateJSON // O puedes enviarlo como objeto si tu backend lo prefiere
         });
         
-        console.log('Poema guardado:', result);
         return result;
     };
 

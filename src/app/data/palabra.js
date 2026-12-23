@@ -17,6 +17,5 @@ export async function getTotalPalabras() {
     cache:'no-cache'
   });
 
-  console.log('response',response)
   return await response.json();
 }

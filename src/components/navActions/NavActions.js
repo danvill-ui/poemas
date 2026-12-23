@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import AutoComplete from './modules/autocomplete';
 import AutoresPorLetra from "./modules/searchPoetas";
-import Login from "./modules/login";
 import { useSelector, useDispatch } from "react-redux";
 import { setOpen, setActiveButton, setActivePanel } from "@/lib/store/searchSlice";
 import { useSession } from "next-auth/react"
