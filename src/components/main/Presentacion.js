@@ -28,7 +28,7 @@ export default function PresentacionOrfeo(){
     return <div><img src={'/img/orpheo.svg'} className={'fixed top-0 left-0 w-full h-full object-cover md:hidden'} style={{opacity:.03,zIndex:-1}}/>
     
     
-    <section className={'relative flex align-center justify-center py-5'} style={{minHeight:'30vh'}}>
+    <section className={'relative flex align-center justify-center py-5 bg-marble shadow-[inset_0_-10px_10px_-10px_rgba(0,0,0,0.3)]'} style={{minHeight:'30vh'}}>
        
           
         <div className='overlay flex flex-col justify-center content-between'>
@@ -36,7 +36,7 @@ export default function PresentacionOrfeo(){
 
           </div>
     
-            <article className={'text-center bg-white/80 rounded-lg text-gold px-2 mx-2 mb-4 '}>
+            <article className={'text-center  rounded-lg text-gold px-2 mx-2 mb-4 '}>
         <i className=' mx-auto block font-serif text-gold text-6xl mb-4 hidden md:block' style={{lineHeight:'1.2em'}}>
         {etapas[numero].textoOriginal} </i>
         <b className={'text-onyx my-1 uppercase block'}>{etapas[numero].textoTraducido}</b>          <b className={'text-onyx'}>{etapas[numero].referencia}</b>

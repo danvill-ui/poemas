@@ -255,6 +255,7 @@ export default async function PagePoem(props) {
     currentUserId != null &&
       poeta?.usuario_id != null &&
       Number(poeta.usuario_id) === Number(currentUserId)
+      || session.user.rol==='admin'
   );
 
   console.log('esAutorDelPoema:', esAutorDelPoema, 'currentUserId:', currentUserId, 'poeta.usuario_id:', poeta?.usuario_id);

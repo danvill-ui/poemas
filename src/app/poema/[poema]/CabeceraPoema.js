@@ -59,7 +59,7 @@ export default function CabeceraPoema({ poema, color }) {
     <div className="relative container mx-auto flex flex-wrap items-center justify-center gap-3 min-w-0 mb-3">
       {/* Círculo + métrica centrados */}
       <div className="flex items-center justify-center gap-2 min-w-0">
-        <Tooltip title={poema?.poema?.forma_metrica?.nombre || ""}>
+        <Tooltip title={`Eco : ${poema?.poema?.eco} | Transgression : ${poema?.poema?.transgresion} | Katarsis : ${poema?.poema?.katarsis} `}>
           <div
             className="w-6 h-6 rounded-full shadow-md flex-shrink-0"
             style={{ backgroundColor: color }}

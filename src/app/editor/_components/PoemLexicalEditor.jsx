@@ -26,6 +26,7 @@ import { upsertPoemaEnLista } from '@/lib/store/userSlice';
 import {
   cargarPoemaEditorService,
   guardarVersionPoemaService,
+  publicarPoemaDirectoService,
   publicarVersionPoemaService,
 } from '../_lib/poemEditorService';
 
@@ -118,41 +119,41 @@ function WordClickPlugin({ onWordClick }) {
         }
       };
 
-const extractWordAtPosition = (clientX, clientY) => {
-  const caret = getCaretPosition(clientX, clientY);
-  if (!caret) return;
+      const extractWordAtPosition = (clientX, clientY) => {
+        const caret = getCaretPosition(clientX, clientY);
+        if (!caret) return;
 
-  editor.getEditorState().read(
-    () => {
-      const lexicalNode = $getNearestNodeFromDOMNode(caret.node);
-      if (!lexicalNode || !$isTextNode(lexicalNode)) return;
+        editor.getEditorState().read(
+          () => {
+            const lexicalNode = $getNearestNodeFromDOMNode(caret.node);
+            if (!lexicalNode || !$isTextNode(lexicalNode)) return;
 
-      const textContent = lexicalNode.getTextContent();
-      const offset = Math.min(Math.max(caret.offset, 0), textContent.length);
+            const textContent = lexicalNode.getTextContent();
+            const offset = Math.min(Math.max(caret.offset, 0), textContent.length);
 
-      let start = offset;
-      while (start > 0 && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(start - 1))) {
-        start--;
-      }
+            let start = offset;
+            while (start > 0 && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(start - 1))) {
+              start--;
+            }
 
-      let end = offset;
-      while (end < textContent.length && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(end))) {
-        end++;
-      }
+            let end = offset;
+            while (end < textContent.length && /[\p{L}\p{N}_'-]/u.test(textContent.charAt(end))) {
+              end++;
+            }
 
-      const palabra = textContent.slice(start, end).trim();
-      if (palabra.length > 0) {
-        editor.blur();
-        rootElement.blur?.();
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        onWordClick(palabra);
-      }
-    },
-    { editor }
-  );
-};
+            const palabra = textContent.slice(start, end).trim();
+            if (palabra.length > 0) {
+              editor.blur();
+              rootElement.blur?.();
+              if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+              }
+              onWordClick(palabra);
+            }
+          },
+          { editor }
+        );
+      };
 
       const handleDoubleClick = (event) => {
         extractWordAtPosition(event.clientX, event.clientY);
@@ -293,6 +294,26 @@ function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded
   return null;
 }
 
+function resolverPropiedadPoema(poem, isNewDraft, ids) {
+  const poemOwnerId =
+    poem?.autor_id ??
+    poem?.autorId ??
+    poem?.usuario_id ??
+    poem?.usuarioId ??
+    poem?.user_id ??
+    null;
+
+  if (poemOwnerId == null) {
+    return Boolean(isNewDraft);
+  }
+
+  const candidateIds = ids
+    .filter((v) => v != null && String(v).trim() !== '')
+    .map((v) => String(v).trim());
+
+  return candidateIds.includes(String(poemOwnerId).trim());
+}
+
 export default function PoemLexicalEditor(props) {
   const { user, initialWorkspace } = props;
   const rawPoemId = props.poemaId ?? props.poemId;
@@ -301,6 +322,11 @@ export default function PoemLexicalEditor(props) {
   const { autorId, sessionUser, poeta } = useSelector((state) => state.user);
 
   const effectiveUserId = sessionUser?.id ?? user?.id ?? null;
+  const effectiveEmail = sessionUser?.email ?? user?.email ?? null;
+  const effectiveRole = String(sessionUser?.rol ?? user?.rol ?? '')
+    .trim()
+    .toLowerCase();
+  const isAdmin = effectiveRole === 'admin';
   const authorLabel = poeta?.nombre || sessionUser?.name || user?.name || null;
 
   const resolvedId = useMemo(
@@ -316,6 +342,26 @@ export default function PoemLexicalEditor(props) {
     }
   );
 
+  const ownerCandidateIds = useMemo(
+    () => [
+      autorId,
+      effectiveUserId,
+      sessionUser?.autor?.id,
+      sessionUser?.autor,
+      user?.autor?.id,
+      user?.autor,
+    ],
+    [autorId, effectiveUserId, sessionUser, user]
+  );
+
+  const isOwnPoem = useMemo(
+    () => resolverPropiedadPoema(workspace.poem, workspace.isNewDraft, ownerCandidateIds),
+    [workspace.poem, workspace.isNewDraft, ownerCandidateIds]
+  );
+
+  // Solo se salta el sistema de versiones cuando es admin y el poema NO es suyo.
+  const useAdminDirectEdit = isAdmin && !isOwnPoem;
+
   const commits = workspace.commits || workspace.versions || [];
   const [selectedCommitId, setSelectedCommitId] = useState(commits[0]?.id ?? '');
 
@@ -324,7 +370,9 @@ export default function PoemLexicalEditor(props) {
     return commits.find((c) => String(c.id) === String(selectedCommitId)) || commits[0];
   }, [commits, selectedCommitId]);
 
-  const baseText = getVersionText(selectedVersion);
+  const baseText = useAdminDirectEdit
+    ? workspace.poem?.contenido ?? workspace.poem?.texto ?? getVersionText(selectedVersion)
+    : getVersionText(selectedVersion);
   const baseTitle = workspace.poem?.title || workspace.poem?.titulo || 'Poema sin título';
 
   const [title, setTitle] = useState(baseTitle);
@@ -402,9 +450,9 @@ export default function PoemLexicalEditor(props) {
   const metrics = useMemo(() => getPoemMetrics(draft.plainText), [draft.plainText]);
 
   const verseDiffParts = useMemo(() => {
-    if (!compareTargetCommit) return [];
+    if (useAdminDirectEdit || !compareTargetCommit) return [];
     return computeVerseDiff(getVersionText(compareTargetCommit), draft.plainText);
-  }, [compareTargetCommit, draft.plainText]);
+  }, [useAdminDirectEdit, compareTargetCommit, draft.plainText]);
 
   useEffect(() => {
     let cancelled = false;
@@ -413,21 +461,35 @@ export default function PoemLexicalEditor(props) {
       if (!effectiveUserId && !resolvedId) return;
 
       try {
-        const data = await cargarPoemaEditorService(resolvedId, effectiveUserId);
+        const data = await cargarPoemaEditorService(resolvedId, effectiveUserId, effectiveEmail);
         if (cancelled || !data) return;
 
-        const list = data.commits || data.versions || [];
+        const ownsLoadedPoem = resolverPropiedadPoema(
+          data.poem,
+          data.isNewDraft,
+          ownerCandidateIds
+        );
+        const directMode = isAdmin && !ownsLoadedPoem;
+
+        const list = directMode ? [] : data.commits || data.versions || [];
         const first = list[0] || null;
-        const firstText = getVersionText(first);
+        const initialText = directMode
+          ? data.poem?.contenido ?? data.poem?.texto ?? getVersionText(first)
+          : getVersionText(first);
 
         setWorkspace({ ...data, commits: list });
         setTitle(data.poem?.title || data.poem?.titulo || 'Poema sin título');
         setSelectedCommitId(first?.id ? String(first.id) : '');
         setDraft({
-          plainText: firstText,
+          plainText: initialText,
           editorStateJSON: first?.editor_state ? JSON.stringify(first.editor_state) : null,
         });
-        setVersionToLoad(first);
+        setVersionToLoad(
+          first || {
+            plain_text: initialText,
+            contenido: initialText,
+          }
+        );
       } catch (err) {
         console.error('Error al cargar el poema:', err);
         notify('No se pudo cargar el poema.');
@@ -438,7 +500,7 @@ export default function PoemLexicalEditor(props) {
     return () => {
       cancelled = true;
     };
-  }, [resolvedId, effectiveUserId, notify]);
+  }, [resolvedId, effectiveUserId, effectiveEmail, isAdmin, ownerCandidateIds, notify]);
 
   const currentPoemId = workspace.poem?.id || resolvedId || null;
   const hasPoemInDb = Boolean(currentPoemId) && !workspace.isNewDraft;
@@ -449,7 +511,9 @@ export default function PoemLexicalEditor(props) {
       ? title.trim() !== baseTitle.trim()
       : title.trim() !== '' && title.trim() !== 'Poema sin título';
 
-    return hasPoemInDb ? textChanged || titleChanged : draft.plainText.trim().length > 0 || titleChanged;
+    return hasPoemInDb
+      ? textChanged || titleChanged
+      : draft.plainText.trim().length > 0 || titleChanged;
   }, [draft.plainText, baseText, title, baseTitle, hasPoemInDb]);
 
   const handleTextAndStateChange = useCallback((nextState) => {
@@ -457,6 +521,7 @@ export default function PoemLexicalEditor(props) {
   }, []);
 
   const handleSelectVersion = (e) => {
+    if (useAdminDirectEdit) return;
     const nextId = e.target.value;
     setSelectedCommitId(nextId);
 
@@ -472,31 +537,49 @@ export default function PoemLexicalEditor(props) {
   };
 
   const handlePublish = async () => {
-    if (!currentPoemId || !selectedCommitId || !effectiveUserId || isSaving) return;
+    if (!currentPoemId || !effectiveUserId || isSaving) return;
+    if (!useAdminDirectEdit && !selectedCommitId) return;
 
     setIsSaving(true);
     try {
-      const published = await publicarVersionPoemaService({
-        userId: effectiveUserId,
-        poemId: currentPoemId,
-        versionId: selectedCommitId,
-      });
+      const published = useAdminDirectEdit
+        ? await publicarPoemaDirectoService({
+            userId: effectiveUserId,
+            email: effectiveEmail,
+            poemId: currentPoemId,
+            titulo: title,
+            contenido: draft.plainText,
+            editorStateJSON: draft.editorStateJSON,
+          })
+        : await publicarVersionPoemaService({
+            userId: effectiveUserId,
+            email: effectiveEmail,
+            poemId: currentPoemId,
+            versionId: selectedCommitId,
+          });
 
       const nextEstado = published.estado ?? 'publicado';
       const nextPoemId = published.poemId ?? currentPoemId;
+      const nextTitle = published.titulo ?? title;
 
       setWorkspace((prev) => ({
         ...prev,
         poem: {
           ...prev.poem,
           id: nextPoemId,
+          title: nextTitle,
+          titulo: nextTitle,
+          contenido: useAdminDirectEdit ? draft.plainText : prev.poem?.contenido,
           estado: nextEstado,
-          version_publicada_id: published.versionPublicada?.id ?? selectedCommitId,
+          version_publicada_id: useAdminDirectEdit
+            ? prev.poem?.version_publicada_id
+            : (published.versionPublicada?.id ?? selectedCommitId),
         },
       }));
 
-      dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: title, estado: nextEstado }));
-      notify('Versión publicada');
+      setTitle(nextTitle);
+      dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
+      notify(useAdminDirectEdit ? 'Poema guardado y publicado' : 'Versión publicada');
     } catch (err) {
       console.error('Error al publicar la versión:', err);
       notify(err?.message || 'Error al publicar');
@@ -515,11 +598,45 @@ export default function PoemLexicalEditor(props) {
     try {
       const saved = await guardarVersionPoemaService({
         userId: effectiveUserId,
+        email: effectiveEmail,
         poemId: currentPoemId,
         titulo: title,
         contenido: draft.plainText,
         editorStateJSON: draft.editorStateJSON,
+        ...(useAdminDirectEdit ? { modoDirecto: true, sinVersiones: true } : {}),
       });
+
+      const nextPoemId = saved.poemId ?? saved.poemaId ?? currentPoemId;
+      const nextTitle = saved.titulo ?? title;
+      const nextEstado = saved.estado ?? workspace.poem?.estado ?? 'borrador';
+
+      if (useAdminDirectEdit) {
+        setWorkspace((prev) => ({
+          ...prev,
+          isNewDraft: false,
+          poem: {
+            ...prev.poem,
+            id: nextPoemId,
+            title: nextTitle,
+            titulo: nextTitle,
+            contenido: draft.plainText,
+            estado: nextEstado,
+          },
+          commits: [],
+        }));
+        setTitle(nextTitle);
+        setSelectedCommitId('');
+        setCompareTargetCommit(null);
+
+        dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
+
+        if (typeof window !== 'undefined' && nextPoemId && !currentPoemId) {
+          window.history.replaceState(null, '', `/editor/${nextPoemId}`);
+        }
+
+        notify('Poema guardado (sin versiones)');
+        return;
+      }
 
       const rawList = saved.commits || saved.versions || [];
       const nextCommits = rawList.length
@@ -535,16 +652,14 @@ export default function PoemLexicalEditor(props) {
             },
           ];
 
-      const nextPoemId = saved.poemId ?? saved.poemaId ?? currentPoemId;
-      const nextTitle = saved.titulo ?? title;
-      const nextEstado = workspace.poem?.estado ?? 'borrador';
       const syncedText = rawList.length ? getVersionText(nextCommits[0]) : draft.plainText;
 
-      setWorkspace({
+      setWorkspace((prev) => ({
+        ...prev,
         isNewDraft: false,
-        poem: { id: nextPoemId, title: nextTitle, estado: nextEstado },
+        poem: { ...prev.poem, id: nextPoemId, title: nextTitle, estado: nextEstado },
         commits: nextCommits,
-      });
+      }));
 
       setTitle(nextTitle);
       setSelectedCommitId(String(nextCommits[0].id));
@@ -601,46 +716,61 @@ export default function PoemLexicalEditor(props) {
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
-            <select
-              aria-label="Seleccionar versión"
-              value={selectedCommitId}
-              disabled={commits.length === 0 || isSaving}
-              onChange={handleSelectVersion}
-              className="w-full sm:w-auto min-h-[42px] px-3 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-400"
-            >
-              {commits.length === 0 ? (
-                <option value="">Sin versiones guardadas</option>
-              ) : (
-                commits.map((commit, idx) => (
-                  <option key={commit.id} value={commit.id}>
-                    {formatVersionLabel(commit, idx, commits.length)}
-                  </option>
-                ))
-              )}
-            </select>
+            {!useAdminDirectEdit && (
+              <>
+                <select
+                  aria-label="Seleccionar versión"
+                  value={selectedCommitId}
+                  disabled={commits.length === 0 || isSaving}
+                  onChange={handleSelectVersion}
+                  className="w-full sm:w-auto min-h-[42px] px-3 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  {commits.length === 0 ? (
+                    <option value="">Sin versiones guardadas</option>
+                  ) : (
+                    commits.map((commit, idx) => (
+                      <option key={commit.id} value={commit.id}>
+                        {formatVersionLabel(commit, idx, commits.length)}
+                      </option>
+                    ))
+                  )}
+                </select>
 
-            {selectedVersion && (
-              <button
-                type="button"
-                onClick={() =>
-                  setCompareTargetCommit((prev) =>
-                    prev?.id === selectedVersion.id ? null : selectedVersion
-                  )
-                }
-                className="min-h-[42px] px-3 rounded-lg text-xs font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center gap-1 transition-colors touch-manipulation"
-              >
-                <GitCompare size={14} /> Diff
-              </button>
+                {selectedVersion && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCompareTargetCommit((prev) =>
+                        prev?.id === selectedVersion.id ? null : selectedVersion
+                      )
+                    }
+                    className="min-h-[42px] px-3 rounded-lg text-xs font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center gap-1 transition-colors touch-manipulation"
+                  >
+                    <GitCompare size={14} /> Diff
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handlePublish}
+                  disabled={!currentPoemId || !selectedCommitId || !effectiveUserId || isSaving}
+                  className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors touch-manipulation"
+                >
+                  Publicar versión
+                </button>
+              </>
             )}
 
-            <button
-              type="button"
-              onClick={handlePublish}
-              disabled={!currentPoemId || !selectedCommitId || !effectiveUserId || isSaving}
-              className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors touch-manipulation"
-            >
-              Publicar versión
-            </button>
+            {useAdminDirectEdit && (
+              <button
+                type="button"
+                onClick={handlePublish}
+                disabled={!currentPoemId || !effectiveUserId || isSaving}
+                className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors touch-manipulation"
+              >
+                Guardar y publicar
+              </button>
+            )}
 
             <button
               type="button"
@@ -668,7 +798,11 @@ export default function PoemLexicalEditor(props) {
                 : !hasPoemInDb
                 ? 'Borrador nuevo'
                 : hasChanges
-                ? 'Cambios sin guardar'
+                ? useAdminDirectEdit
+                  ? 'Cambios sin guardar (edición directa)'
+                  : 'Cambios sin guardar'
+                : useAdminDirectEdit
+                ? 'Modo admin · Sin versiones'
                 : 'Sincronizado'}
             </span>
           </div>
@@ -702,7 +836,7 @@ export default function PoemLexicalEditor(props) {
         </LexicalComposer>
       </div>
 
-      {compareTargetCommit && (
+      {!useAdminDirectEdit && compareTargetCommit && (
         <div className="bg-slate-900 text-slate-100 rounded-xl p-5 border border-slate-800 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2 text-xs font-mono text-amber-300">

@@ -50,12 +50,12 @@ function formatearVersiones(versions = []) {
 export function crearWorkspaceVacio() {
   return {
     isNewDraft: true,
-    poem: { id: null, title: 'Poema sin título' },
+    poem: { id: null, title: 'Poema sin título', autor_id: null, usuario_id: null, contenido: '' },
     commits: [],
   };
 }
 
-export async function cargarPoemaEditorService(rawPoemaId, userId = 1) {
+export async function cargarPoemaEditorService(rawPoemaId, userId = 1, email = null) {
   const poemaId = parsePoemaId(rawPoemaId);
   console.log('Cargando poema editor para ID:', poemaId, 'Usuario:', userId);
   if (!poemaId) {
@@ -76,11 +76,14 @@ export async function cargarPoemaEditorService(rawPoemaId, userId = 1) {
     throw new Error(poemaData?.error || 'Error al cargar el poema');
   }
 
-  const titulo = poemaData?.poema?.titulo || 'Poema sin título';
+  const poemaRow = poemaData?.poema || {};
+  const titulo = poemaRow?.titulo || 'Poema sin título';
   const textoActual = estrofasATextoPlano(poemaData?.estrofas);
 
   const effectiveUserId = userId ?? 1;
-  const query = new URLSearchParams({ userId: String(effectiveUserId) });
+  const queryParams = { userId: String(effectiveUserId) };
+  if (email) queryParams.email = String(email).trim().toLowerCase();
+  const query = new URLSearchParams(queryParams);
 
   const verRes = await fetch(`${API_BASE}/poema/${poemaId}/versiones?${query.toString()}`, {
     method: 'GET',
@@ -107,8 +110,13 @@ export async function cargarPoemaEditorService(rawPoemaId, userId = 1) {
   return {
     isNewDraft: false,
     poem: {
-      id: poemaData?.poema?.id ?? poemaId,
+      id: poemaRow?.id ?? poemaId,
       title: titulo,
+      titulo,
+      estado: poemaRow?.estado ?? 'borrador',
+      autor_id: poemaRow?.autor_id ?? null,
+      usuario_id: poemaRow?.usuario_id ?? null,
+      contenido: textoActual,
     },
     commits,
   };
@@ -116,26 +124,30 @@ export async function cargarPoemaEditorService(rawPoemaId, userId = 1) {
 
 export async function guardarVersionPoemaService({
   userId = 1,
+  email = null,
   poemId = null,
   titulo,
   contenido,
   editorStateJSON = null,
+  modoDirecto = false,
+  sinVersiones = false,
 }) {
-
   const cleanPoemId = parsePoemaId(poemId);
   const res = await fetch(`${API_BASE}/poema/guardar-version`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       userId,
+      ...(email ? { email: String(email).trim().toLowerCase() } : {}),
       poemId: cleanPoemId,
       titulo,
       contenido,
       plainText: contenido,
       editorStateJSON,
+      modoDirecto: Boolean(modoDirecto),
+      sinVersiones: Boolean(sinVersiones),
     }),
   });
-
 
   console.log(`Guardando versión para poema ${cleanPoemId}:`, res.status, res.statusText);
   const data = await res.json();
@@ -146,6 +158,7 @@ export async function guardarVersionPoemaService({
   return {
     poemId: data.poemId,
     titulo: data.titulo,
+    estado: data.estado,
     savedVersion: data.savedVersion,
     commits: formatearVersiones(data.versions || []),
   };
@@ -153,6 +166,7 @@ export async function guardarVersionPoemaService({
 
 export async function publicarVersionPoemaService({
   userId = 1,
+  email = null,
   poemId,
   versionId = null,
 }) {
@@ -169,6 +183,7 @@ export async function publicarVersionPoemaService({
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       userId,
+      ...(email ? { email: String(email).trim().toLowerCase() } : {}),
       versionId: cleanVersionId,
     }),
   });
@@ -177,6 +192,41 @@ export async function publicarVersionPoemaService({
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data?.error || 'Error al publicar la versión');
+  }
+
+  return data;
+}
+
+export async function publicarPoemaDirectoService({
+  userId = 1,
+  email = null,
+  poemId,
+  titulo,
+  contenido,
+  editorStateJSON = null,
+}) {
+  const cleanPoemId = parsePoemaId(poemId);
+  if (!cleanPoemId) {
+    throw new Error('ID de poema inválido para publicar');
+  }
+
+  const res = await fetch(`${API_BASE}/poema/${cleanPoemId}/publicar-directo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userId,
+      ...(email ? { email: String(email).trim().toLowerCase() } : {}),
+      titulo,
+      contenido,
+      plainText: contenido,
+      editorStateJSON,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detalle = data?.detalle ? `: ${data.detalle}` : '';
+    throw new Error(`${data?.error || 'Error al publicar el poema directamente'}${detalle}`);
   }
 
   return data;
