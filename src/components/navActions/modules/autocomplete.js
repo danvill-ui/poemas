@@ -27,6 +27,16 @@ const API_BASE = (
     : "http://localhost:4000")
 ).replace(/\/+$/, "");
 
+const DEBOUNCE_MS = 450;
+
+function buildSearchKey(targetPage, targetQuery, targetTemas) {
+  return `${targetPage}|${targetQuery}|${(targetTemas || []).join(',')}`;
+}
+
+function hasCachedVerso(id, cache) {
+  return Object.prototype.hasOwnProperty.call(cache, id);
+}
+
 function TemaChip({ tema, index, isSelected, onToggle }) {
   const iconClass = useTermIcon(tema);
 
@@ -125,7 +135,9 @@ export default function CustomSearchDropdown() {
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
   const isFetchingPageRef = useRef(false);
-  const lastFetchedOpenKeyRef = useRef(null);
+  const isComposingRef = useRef(false);
+  const lastFetchedKeyRef = useRef(null);
+  const lastDispatchedSearchKeyRef = useRef(null);
   const [versosCache, setVersosCache] = useState({});
 
   const scrollToTop = () => {
@@ -134,19 +146,67 @@ export default function CustomSearchDropdown() {
     }
   };
 
-  // Carga al abrir el desplegable (con o sin categoría/tema seleccionado)
+  const triggerSearch = (targetPage, targetQuery, targetTemas) => {
+    const normalizedQuery = targetQuery ?? '';
+    const temasList = targetTemas || [];
+    const key = buildSearchKey(targetPage, normalizedQuery, temasList);
+
+    lastFetchedKeyRef.current = key;
+    if (targetPage === 1) {
+      lastDispatchedSearchKeyRef.current = key;
+    }
+
+    dispatch(fetchPoemas({ page: targetPage, query: normalizedQuery, temas: temasList }));
+  };
+
+  // Carga al abrir el desplegable o al paginar (NO se dispara en cada tecla de `query`)
   useEffect(() => {
     if (!open) {
-      lastFetchedOpenKeyRef.current = null;
+      lastFetchedKeyRef.current = null;
       return;
     }
 
-    const openKey = `${page}|${query}|${(selectedTemas || []).join(',')}`;
-    if (lastFetchedOpenKeyRef.current === openKey) return;
+    const normalizedQuery = query ?? '';
+    const key = buildSearchKey(page, normalizedQuery, selectedTemas);
+    if (lastFetchedKeyRef.current === key) return;
 
-    lastFetchedOpenKeyRef.current = openKey;
-    dispatch(fetchPoemas({ page, query: query || '', temas: selectedTemas || [] }));
-  }, [open, page, query, selectedTemas, dispatch]);
+    if (page === 1 && lastDispatchedSearchKeyRef.current === key) {
+      lastFetchedKeyRef.current = key;
+      return;
+    }
+
+    lastFetchedKeyRef.current = key;
+    dispatch(fetchPoemas({ page, query: normalizedQuery, temas: selectedTemas || [] }));
+  }, [open, page, selectedTemas, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Búsqueda debounced: se ejecuta solo cuando el usuario deja de escribir
+  useEffect(() => {
+    if (!open) return;
+
+    const normalizedQuery = query ?? '';
+    const key = buildSearchKey(1, normalizedQuery, selectedTemas);
+
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+
+    debounceRef.current = setTimeout(() => {
+      if (isComposingRef.current) return;
+      if (lastDispatchedSearchKeyRef.current === key) return;
+
+      lastDispatchedSearchKeyRef.current = key;
+      lastFetchedKeyRef.current = key;
+      dispatch(setPage(1));
+      scrollToTop();
+      dispatch(fetchPoemas({ page: 1, query: normalizedQuery, temas: selectedTemas || [] }));
+    }, DEBOUNCE_MS);
+
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+    };
+  }, [query, open, selectedTemas, dispatch]);
 
   // Al cargar nuevos resultados, pide el verso aleatorio de cada poema que aún no esté en caché
   useEffect(() => {
@@ -154,11 +214,7 @@ export default function CustomSearchDropdown() {
 
     const pendientes = options
       .map((opt) => opt?.poema_id)
-      .filter((id) => id && !optHasCachedVerso(id, versosCache));
-
-    function optHasCachedVerso(id, cache) {
-      return Object.prototype.hasOwnProperty.call(cache, id);
-    }
+      .filter((id) => id && !hasCachedVerso(id, versosCache));
 
     if (pendientes.length === 0) return;
 
@@ -199,6 +255,10 @@ export default function CustomSearchDropdown() {
     e.stopPropagation();
     e.preventDefault();
 
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+
     const nuevosTemas = selectedTemas.includes(el)
       ? selectedTemas.filter((t) => t !== el)
       : [...selectedTemas, el];
@@ -208,8 +268,7 @@ export default function CustomSearchDropdown() {
     dispatch(setOpen(true));
     scrollToTop();
 
-    lastFetchedOpenKeyRef.current = `1|${query || ''}|${nuevosTemas.join(',')}`;
-    dispatch(fetchPoemas({ page: 1, query: query || '', temas: nuevosTemas }));
+    triggerSearch(1, query || '', nuevosTemas);
   };
 
   useEffect(() => {
@@ -311,15 +370,28 @@ export default function CustomSearchDropdown() {
         onChange={(e) => {
           const val = e.target.value;
           dispatch(setQuery(val));
-          dispatch(setPage(1));
           dispatch(setOpen(true));
-          scrollToTop();
-
-          if (debounceRef.current) clearTimeout(debounceRef.current);
-          debounceRef.current = setTimeout(() => {
-            lastFetchedOpenKeyRef.current = `1|${val}|${(selectedTemas || []).join(',')}`;
-            dispatch(fetchPoemas({ page: 1, query: val, temas: selectedTemas || [] }));
-          }, 300);
+        }}
+        onCompositionStart={() => {
+          isComposingRef.current = true;
+        }}
+        onCompositionEnd={(e) => {
+          isComposingRef.current = false;
+          dispatch(setQuery(e.target.value));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (debounceRef.current) {
+              clearTimeout(debounceRef.current);
+            }
+            dispatch(setPage(1));
+            dispatch(setOpen(true));
+            scrollToTop();
+            triggerSearch(1, query || '', selectedTemas);
+          } else if (e.key === 'Escape') {
+            dispatch(setOpen(false));
+          }
         }}
         onFocus={() => {
           dispatch(setOpen(true));
@@ -441,10 +513,7 @@ export default function CustomSearchDropdown() {
                     option.transgresion,
                     option.katarsis
                   );
-                  const versoCacheado = Object.prototype.hasOwnProperty.call(
-                    versosCache,
-                    option.poema_id
-                  )
+                  const versoCacheado = hasCachedVerso(option.poema_id, versosCache)
                     ? versosCache[option.poema_id]
                     : option.verso_aleatorio;
 

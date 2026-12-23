@@ -294,24 +294,28 @@ function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded
   return null;
 }
 
-function resolverPropiedadPoema(poem, isNewDraft, ids) {
-  const poemOwnerId =
-    poem?.autor_id ??
-    poem?.autorId ??
-    poem?.usuario_id ??
-    poem?.usuarioId ??
-    poem?.user_id ??
-    null;
+function resolverPropiedadPoema(poem, isNewDraft, { userId, autorIds = [] }) {
+  if (isNewDraft) return true;
 
-  if (poemOwnerId == null) {
-    return Boolean(isNewDraft);
+  const ownerUserId =
+    poem?.autor_usuario_id ?? poem?.usuario_id ?? poem?.usuarioId ?? null;
+  if (ownerUserId != null && userId != null) {
+    if (String(ownerUserId).trim() === String(userId).trim()) {
+      return true;
+    }
   }
 
-  const candidateIds = ids
-    .filter((v) => v != null && String(v).trim() !== '')
-    .map((v) => String(v).trim());
+  const poemOwnerAutorId = poem?.autor_id ?? poem?.autorId ?? null;
+  if (poemOwnerAutorId != null) {
+    const normalizedAutorIds = autorIds
+      .filter((v) => v != null && String(v).trim() !== '')
+      .map((v) => String(v).trim());
+    if (normalizedAutorIds.includes(String(poemOwnerAutorId).trim())) {
+      return true;
+    }
+  }
 
-  return candidateIds.includes(String(poemOwnerId).trim());
+  return false;
 }
 
 export default function PoemLexicalEditor(props) {
@@ -327,7 +331,8 @@ export default function PoemLexicalEditor(props) {
     .trim()
     .toLowerCase();
   const isAdmin = effectiveRole === 'admin';
-  const authorLabel = poeta?.nombre || sessionUser?.name || user?.name || null;
+
+
 
   const resolvedId = useMemo(
     () => parsePoemId(rawPoemId ?? initialWorkspace?.poem?.id),
@@ -342,21 +347,26 @@ export default function PoemLexicalEditor(props) {
     }
   );
 
-  const ownerCandidateIds = useMemo(
-    () => [
-      autorId,
-      effectiveUserId,
-      sessionUser?.autor?.id,
-      sessionUser?.autor,
-      user?.autor?.id,
-      user?.autor,
-    ],
-    [autorId, effectiveUserId, sessionUser, user]
+  const autorKey = [
+    autorId ?? '',
+    typeof sessionUser?.autor === 'object'
+      ? sessionUser?.autor?.id ?? ''
+      : sessionUser?.autor ?? '',
+    typeof user?.autor === 'object' ? user?.autor?.id ?? '' : user?.autor ?? '',
+  ].join('|');
+
+  const ownerAutorIds = useMemo(
+    () => autorKey.split('|').filter(Boolean),
+    [autorKey]
   );
 
   const isOwnPoem = useMemo(
-    () => resolverPropiedadPoema(workspace.poem, workspace.isNewDraft, ownerCandidateIds),
-    [workspace.poem, workspace.isNewDraft, ownerCandidateIds]
+    () =>
+      resolverPropiedadPoema(workspace.poem, workspace.isNewDraft, {
+        userId: effectiveUserId,
+        autorIds: ownerAutorIds,
+      }),
+    [workspace.poem, workspace.isNewDraft, effectiveUserId, ownerAutorIds]
   );
 
   // Solo se salta el sistema de versiones cuando es admin y el poema NO es suyo.
@@ -398,6 +408,8 @@ export default function PoemLexicalEditor(props) {
   });
 
   const noticeTimeoutRef = useRef(null);
+  const lastSavedAtRef = useRef(0);
+
   const notify = useCallback((msg) => {
     setStatusNotice(msg);
     if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
@@ -464,11 +476,13 @@ export default function PoemLexicalEditor(props) {
         const data = await cargarPoemaEditorService(resolvedId, effectiveUserId, effectiveEmail);
         if (cancelled || !data) return;
 
-        const ownsLoadedPoem = resolverPropiedadPoema(
-          data.poem,
-          data.isNewDraft,
-          ownerCandidateIds
-        );
+        // Evita que una hidratación tardía pise un guardado reciente.
+        if (Date.now() - lastSavedAtRef.current < 1500) return;
+
+        const ownsLoadedPoem = resolverPropiedadPoema(data.poem, data.isNewDraft, {
+          userId: effectiveUserId,
+          autorIds: ownerAutorIds,
+        });
         const directMode = isAdmin && !ownsLoadedPoem;
 
         const list = directMode ? [] : data.commits || data.versions || [];
@@ -500,7 +514,7 @@ export default function PoemLexicalEditor(props) {
     return () => {
       cancelled = true;
     };
-  }, [resolvedId, effectiveUserId, effectiveEmail, isAdmin, ownerCandidateIds, notify]);
+  }, [resolvedId, effectiveUserId, effectiveEmail, isAdmin, autorKey, ownerAutorIds, notify]);
 
   const currentPoemId = workspace.poem?.id || resolvedId || null;
   const hasPoemInDb = Boolean(currentPoemId) && !workspace.isNewDraft;
@@ -558,6 +572,8 @@ export default function PoemLexicalEditor(props) {
             versionId: selectedCommitId,
           });
 
+      lastSavedAtRef.current = Date.now();
+
       const nextEstado = published.estado ?? 'publicado';
       const nextPoemId = published.poemId ?? currentPoemId;
       const nextTitle = published.titulo ?? title;
@@ -606,6 +622,8 @@ export default function PoemLexicalEditor(props) {
         ...(useAdminDirectEdit ? { modoDirecto: true, sinVersiones: true } : {}),
       });
 
+      lastSavedAtRef.current = Date.now();
+
       const nextPoemId = saved.poemId ?? saved.poemaId ?? currentPoemId;
       const nextTitle = saved.titulo ?? title;
       const nextEstado = saved.estado ?? workspace.poem?.estado ?? 'borrador';
@@ -626,6 +644,10 @@ export default function PoemLexicalEditor(props) {
         }));
         setTitle(nextTitle);
         setSelectedCommitId('');
+        setDraft((prev) => ({
+          plainText: draft.plainText,
+          editorStateJSON: draft.editorStateJSON ?? prev.editorStateJSON,
+        }));
         setCompareTargetCommit(null);
 
         dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
@@ -657,7 +679,13 @@ export default function PoemLexicalEditor(props) {
       setWorkspace((prev) => ({
         ...prev,
         isNewDraft: false,
-        poem: { ...prev.poem, id: nextPoemId, title: nextTitle, estado: nextEstado },
+        poem: {
+          ...prev.poem,
+          id: nextPoemId,
+          title: nextTitle,
+          contenido: syncedText,
+          estado: nextEstado,
+        },
         commits: nextCommits,
       }));
 
@@ -690,12 +718,22 @@ export default function PoemLexicalEditor(props) {
     []
   );
 
+  const poemAuthorLabel =
+  workspace.poem?.autor_nombre ||
+  workspace.poem?.autor?.nombre ||
+  workspace.poem?.nombre_autor ||
+  null;
+
+  console.log(workspace)
+const authorLabel = workspace.isNewDraft
+  ? poeta?.nombre || sessionUser?.name || user?.name || null
+  : poemAuthorLabel;
   return (
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-6 flex flex-col gap-4">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-3 sm:px-5 py-3 bg-primary-20 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Feather className="text-amber-600 shrink-0" size={18} />
+
             <div className="min-w-0 flex-1">
               <input
                 type="text"

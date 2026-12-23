@@ -1,8 +1,9 @@
 'use client';
 import { useState } from "react";
 import Tooltip from "@mui/material/Tooltip";
+import Link from "next/link";
 
-export default function CabeceraPoema({ poema, color }) {
+export default function CabeceraPoema({ poema, color, esAutorDelPoema }) {
   const [openMenu, setOpenMenu] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
@@ -114,6 +115,14 @@ export default function CabeceraPoema({ poema, color }) {
             ))}
           </div>
         )}
+         {esAutorDelPoema && (
+            <Link
+              href={`/editor/${poema.poema.id}`}
+              className="text-center text-underline poeta flex mx-auto"
+            >
+              <i className={`ph ph-pencil ms-2 text-lg`} />
+            </Link>
+          )}
       </div>
     </div>
   );

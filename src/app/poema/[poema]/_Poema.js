@@ -4,7 +4,7 @@ import { CircularProgress } from "@mui/material"
 import './_Poema.css'
 import { TarjetaPoemaEmocional, obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional"
 
-export default function Poema({ poema, relacionados }) {
+export default function Poema({ poema, relacionados, esAutordelPoema }) {
   const poemaData = poema;
 
   if (!poemaData?.estrofas || !poemaData.poema) {

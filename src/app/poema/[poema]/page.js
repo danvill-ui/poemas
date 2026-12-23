@@ -250,15 +250,12 @@ export default async function PagePoem(props) {
   const session = await getServerSession(authOptions);
   const currentUserId = session?.user?.id ?? null;
 
-  console.log('session:', session);
   const esAutorDelPoema = Boolean(
     currentUserId != null &&
       poeta?.usuario_id != null &&
       Number(poeta.usuario_id) === Number(currentUserId)
-      || session.user.rol==='admin'
+      || session?.user?.rol==='admin'
   );
-
-  console.log('esAutorDelPoema:', esAutorDelPoema, 'currentUserId:', currentUserId, 'poeta.usuario_id:', poeta?.usuario_id);
 
   const color = obtenerColorEmocionalOrfeo(
     poema?.poema.eco,
@@ -272,7 +269,6 @@ export default async function PagePoem(props) {
     slug: params.poema,
   });
 
-  console.log('Objeto Poema:', poema);
 
   return (
     <>
@@ -300,14 +296,7 @@ export default async function PagePoem(props) {
      <CabeceraPoema poema={poema} color={color} esAutorDelPoema={esAutorDelPoema} />
          
             
-          {esAutorDelPoema && (
-            <Link
-              href={`/editor/${poema.poema.id}`}
-              className="text-center text-underline poeta flex mx-auto"
-            >
-              <i className={`ph ph-pencil ms-2 text-lg`} />
-            </Link>
-          )}
+         
         </div>
         </div>
         <Link
@@ -334,8 +323,9 @@ export default async function PagePoem(props) {
           />
         </Link>
       </header>
+      
 
-      <ContentPoem poema={poema} relacionados={relacionados} />
+      <ContentPoem poema={poema} relacionados={relacionados} esAutorDelPoema/>
      </>
   );
 }
