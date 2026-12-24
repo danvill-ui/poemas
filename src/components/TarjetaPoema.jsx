@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 import PoemChips from "@/components/PoemChips";
+import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
+import { Tooltip } from "@mui/material";
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
@@ -77,12 +79,47 @@ export default function TarjetaPoema({ poema, nocache = false }) {
         className="w-full h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2"
       >
         <div className="w-full flex flex-col items-center min-h-0">
-          <div
-            title={tooltipTexto}
-            aria-label={tooltipTexto}
-            className="w-9 h-9 sm:w-12 sm:h-12 rounded-full shadow-inner my-1 sm:my-2 border border-gold/40 flex-shrink-0"
-            style={{ backgroundColor: colorPoema }}
-          />
+           <Tooltip
+  title={
+    <div className="p-1">
+      <GraficoQuesitos
+        eco={poema.eco}
+        transgresion={poema.transgresion}
+        katarsis={poema.katarsis}
+        visible={true}
+        size="md"
+        mostrarLeyenda={true}
+      />
+    </div>
+  }
+  arrow
+  enterDelay={120}
+  leaveDelay={100}
+  slotProps={{
+    tooltip: {
+      sx: {
+        bgcolor: 'rgba(255, 255, 255, 0.96)',
+        color: '#111827',
+        border: '1px solid rgba(0, 0, 0, 0.12)',
+        boxShadow: 3,
+        maxWidth: 'none',
+      },
+    },
+    arrow: {
+      sx: {
+        color: 'rgba(255, 255, 255, 0.96)',
+      },
+    },
+    popper: {
+      sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
+    },
+  }}
+><span>
+                  
+                                              <GraficoQuesitos eco={poema.eco} transgresion={poema.transgresion} katarsis={poema.katarsis} size={'sm'} mostrarLeyenda={false}/>
+                  
+                    </span>
+                                        </Tooltip>
 
           <h3 className="font-bold text-onyx font-serif text-xs sm:text-base line-clamp-2 leading-snug mt-1">
             {poema?.titulo || "Sin título"}

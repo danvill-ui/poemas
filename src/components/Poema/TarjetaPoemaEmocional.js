@@ -131,7 +131,7 @@ function polarToCartesian(cx, cy, r, angleDeg) {
 function sectorPath(cx, cy, r, startAngle, endAngle) {
   const start = polarToCartesian(cx, cy, r, endAngle);
   const end = polarToCartesian(cx, cy, r, startAngle);
-  const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+  const largeArcFlag = endAngle - startAngle > 180 ? '1' : '0';
 
   return [
     `M ${cx} ${cy}`,
@@ -169,7 +169,9 @@ function GraficoQuesitos({
     lg: 'w-64 h-64 md:w-80 md:h-80',
   };
 
-  const svgClass = esNumerico ? 'shrink-0 overflow-visible' : `${presetClasses[size] || presetClasses.md} shrink-0 overflow-visible`;
+  const svgClass = esNumerico
+    ? 'shrink-0 overflow-visible'
+    : `${presetClasses[size] || presetClasses.md} shrink-0 overflow-visible`;
   const svgStyle = esNumerico ? { width: `${tamanoPx}px`, height: `${tamanoPx}px` } : undefined;
 
   const valores = [
@@ -182,23 +184,34 @@ function GraficoQuesitos({
   const cx = 100;
   const cy = 100;
 
-  const rMin = 62;
+  const nucleoRadio = esPequeno ? 22 : 18;
+  const rInterior = nucleoRadio + 2;
   const rMax = 98;
-  const nucleoRadio = esPequeno ? 24 : 18;
-  const strokeSector = esPequeno ? 4 : 2;
-  const strokeNucleo = esPequeno ? 4.5 : 2.5;
+  const rInteriorSq = rInterior * rInterior;
+  const rMaxSq = rMax * rMax;
+
+  const strokeSector = esPequeno ? 3 : 2;
+  const strokeNucleo = esPequeno ? 4 : 2.5;
 
   let acumulado = 0;
   const sectores =
     total > 0
       ? valores.map((item) => {
           const proporcion = item.value / total;
+          const intensidad = item.value / 100;
           const start = acumulado;
           const sweep = proporcion * 360;
           acumulado += sweep;
 
-          const radioSector = rMin + proporcion * (rMax - rMin);
-          const colorInterpolado = mezclarConBlanco(item.rgb, item.value);
+          // Combina proporción relativa del tema con leve modulación por intensidad real (0-100)
+          const factorRadio = Math.min(
+            1,
+            Math.max(0, proporcion * (0.65 + 0.35 * intensidad))
+          );
+          const radioSector =
+            item.value === 0
+              ? rInterior
+              : Math.sqrt(rInteriorSq + (rMaxSq - rInteriorSq) * factorRadio);
 
           return {
             ...item,
@@ -206,7 +219,7 @@ function GraficoQuesitos({
             start,
             end: acumulado,
             radioSector,
-            colorInterpolado,
+            colorInterpolado: mezclarConBlanco(item.rgb, item.value),
           };
         })
       : [];
@@ -216,7 +229,11 @@ function GraficoQuesitos({
   return (
     <div
       ref={ref}
-      className={`flex ${esPequeno ? 'flex-row items-center gap-2.5' : 'flex-col sm:flex-row items-center justify-center md:justify-end gap-6'} ${className}`}
+      className={`flex ${
+        esPequeno
+          ? 'flex-row items-center gap-2.5'
+          : 'flex-col sm:flex-row items-center justify-center md:justify-end gap-6'
+      } ${className}`}
     >
       <svg
         viewBox="0 0 200 200"
@@ -225,17 +242,36 @@ function GraficoQuesitos({
         role="img"
         aria-label="Gráfico de quesito emocional"
       >
-        <circle cx={cx} cy={cy} r={rMax} fill="rgba(0,0,0,0.03)" />
-
         {sectores.map((s, idx) => {
-          if (s.end - s.start <= 0.01) return null;
-          return (
+          const sweep = s.end - s.start;
+          if (sweep <= 0.01) return null;
+
+          const esCompleto = sweep >= 359.99;
+
+          return esCompleto ? (
+            <circle
+              key={s.label}
+              cx={cx}
+              cy={cy}
+              r={s.radioSector}
+              fill={s.colorInterpolado}
+              stroke="#ffffff"
+              strokeWidth={strokeSector}
+              style={{
+                transformOrigin: `${cx}px ${cy}px`,
+                transform: visible ? 'scale(1)' : 'scale(0.15)',
+                opacity: visible ? 1 : 0,
+                transition: `transform 650ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 110}ms, opacity 400ms ease ${idx * 110}ms`,
+              }}
+            />
+          ) : (
             <path
               key={s.label}
               d={sectorPath(cx, cy, s.radioSector, s.start, s.end)}
               fill={s.colorInterpolado}
               stroke="#ffffff"
               strokeWidth={strokeSector}
+              strokeLinejoin="round"
               style={{
                 transformOrigin: `${cx}px ${cy}px`,
                 transform: visible ? 'scale(1)' : 'scale(0.15)',
@@ -264,12 +300,16 @@ function GraficoQuesitos({
             return (
               <li key={item.label} className="flex items-center gap-1.5">
                 <span
-                  className={`inline-block rounded-xs border border-black/15 ${esPequeno ? 'h-2 w-2' : 'h-3 w-3'}`}
+                  className={`inline-block rounded-xs border border-black/15 ${
+                    esPequeno ? 'h-2 w-2' : 'h-3 w-3'
+                  }`}
                   style={{ backgroundColor: swatch }}
                 />
                 {!esPequeno ? <span className="font-medium">{item.label}:</span> : null}
                 <span className="font-bold tabular-nums">{item.value}</span>
-                {!esPequeno ? <span className="text-xs opacity-70 tabular-nums">({pct}%)</span> : null}
+                {!esPequeno ? (
+                  <span className="text-xs opacity-70 tabular-nums">({pct}%)</span>
+                ) : null}
               </li>
             );
           })}

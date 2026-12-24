@@ -10,6 +10,8 @@ import {
   Skeleton,
   Tooltip,
   LinearProgress,
+  InputAdornment,
+  IconButton,
 } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -442,7 +444,7 @@ export default function CustomSearchDropdown() {
         </Box>
       )}
 
-      <TextField
+     <TextField
         inputRef={inputRef}
         variant="outlined"
         placeholder="Encuentra poesía"
@@ -481,7 +483,40 @@ export default function CustomSearchDropdown() {
         fullWidth
         slotProps={{
           input: {
-            className: "!font-sans text-onyx border-2 !border-gold rounded-full py-1 px-4 my-3 bg-white",
+            className:
+              "!font-sans text-onyx border-2 !border-gold rounded-full py-1 px-4 my-3 bg-white",
+            endAdornment: query ? (
+              <InputAdornment position="end">
+                <IconButton
+                  type="button"
+                  size="small"
+                  aria-label="Borrar búsqueda"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    abortQuerySearch();
+                    dispatch(setQuery(''));
+                    dispatch(setPage(1));
+                    scrollToTop();
+
+                    if (selectedTemas.length > 0) {
+                      openDropdown();
+                      startFetch(1, '', selectedTemas, { isPagination: false });
+                    } else {
+                      closeDropdown();
+                    }
+
+                    inputRef.current?.focus();
+                  }}
+                  sx={{ color: 'text.secondary' }}
+                >
+                  <span className="ph ph-x text-base" />
+                </IconButton>
+              </InputAdornment>
+            ) : null,
           },
         }}
       />
