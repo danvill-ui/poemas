@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import obtenerColorEmocionalPersonalizado from "@/components/functions/poemColor";
+import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
 import PoemChips from "@/components/PoemChips";
 
 const API_BASE = (
@@ -58,11 +58,15 @@ export default function TarjetaPoema({ poema, nocache = false }) {
     return () => controller.abort();
   }, [poemaId, nocache]);
 
-  const colorPoema = obtenerColorEmocionalPersonalizado(
+  console.log('poema -',poema)
+
+  const colorPoema = obtenerColorEmocionalOrfeo(
     poema?.eco,
     poema?.transgresion,
     poema?.katarsis
   );
+
+  console.log('colorPoema en tarjeta ',colorPoema)
   const slugTitulo = crearSlugTitulo(poema?.titulo);
   const tooltipTexto = `eco: ${poema?.eco ?? "-"} | transgresión: ${poema?.transgresion ?? "-"} | katarsis: ${poema?.katarsis ?? "-"}`;
 

@@ -99,7 +99,7 @@ export default function NavActions() {
       {open && (
         <nav
           ref={panelRef}
-          className="shadow-lg bg-white fixed min-h-[80vh] md:min-h-[55vh] max-h-[90vh] overflow-y-auto left-0 w-full top-[var(--height-header,69px)] px-4 py-4 z-50"
+          className="shadow-lg bg-white fixed min-h-[80vh] md:min-h-[70vh] max-h-[90vh] overflow-y-auto left-0 w-full top-[var(--height-header,69px)] px-4 py-4 z-50"
         >
           <div className="md:hidden flex justify-end mb-2 absolute top-0 right-0">
             <Button

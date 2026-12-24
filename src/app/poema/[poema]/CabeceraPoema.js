@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
+import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
 
 export default function CabeceraPoema({ poema, color, esAutorDelPoema }) {
   const [openMenu, setOpenMenu] = useState(false);
@@ -60,12 +61,19 @@ export default function CabeceraPoema({ poema, color, esAutorDelPoema }) {
     <div className="relative container mx-auto flex flex-wrap items-center justify-center gap-3 min-w-0 mb-3">
       {/* Círculo + métrica centrados */}
       <div className="flex items-center justify-center gap-2 min-w-0">
-        <Tooltip title={`Eco : ${poema?.poema?.eco} | Transgression : ${poema?.poema?.transgresion} | Katarsis : ${poema?.poema?.katarsis} `}>
-          <div
-            className="w-6 h-6 rounded-full shadow-md flex-shrink-0"
-            style={{ backgroundColor: color }}
-          />
-        </Tooltip>
+         <Tooltip
+  title={
+    `Eco: ${poema.poema.eco} | Transgresion: ${poema.poema.transgresion} | Katarsis: ${poema.poema.katarsis}`
+
+  }
+  arrow
+
+><span>
+        
+                                    <GraficoQuesitos eco={poema.poema.eco} transgresion={poema.poema.transgresion} katarsis={poema.poema.katarsis} size={'sm'} mostrarLeyenda={false}/>
+        
+          </span>
+                              </Tooltip>
         <b className="text-xs sm:text-sm text-onyx/70 text-center truncate">
           {poema?.poema?.forma_metrica?.nombre}
         </b>

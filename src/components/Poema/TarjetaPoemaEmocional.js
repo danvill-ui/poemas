@@ -1,44 +1,42 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
-/**
- * Calcula si un color HEX necesita texto claro u oscuro basado en la luminancia YIQ.
- */
-function obtenerColorTextoOptimo(hexColor) {
-  const hex = hexColor.replace('#', '');
-  const r = parseInt(hex.substr(0, 2), 16);
-  const g = parseInt(hex.substr(2, 2), 16);
-  const b = parseInt(hex.substr(4, 2), 16);
-  
-  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-  return yiq >= 128 ? '#111111' : '#FFFFFF';
+const COLORES_SENTIMIENTO = {
+  eco: { r: 28, g: 145, b: 255 },          // #1C91FF
+  transgresion: { r: 225, g: 29, b: 72 }, // #E11D48
+  katarsis: { r: 250, g: 190, b: 18 },    // #FABE12
+};
+
+function clampScore(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(Math.max(n, 0), 100);
+}
+
+function mezclarConBlanco(rgb, valor0a100) {
+  const t = clampScore(valor0a100) / 100;
+  const r = Math.round(255 + (rgb.r - 255) * t);
+  const g = Math.round(255 + (rgb.g - 255) * t);
+  const b = Math.round(255 + (rgb.b - 255) * t);
+  return `rgb(${r}, ${g}, ${b})`;
 }
 
 function obtenerColorEmocionalOrfeo(eco = 0, transgresion = 0, katarsis = 0) {
-  const clamp = (v) => {
-    const n = Number(v);
-    if (!Number.isFinite(n)) return 0;
-    return Math.min(Math.max(n, 0), 100);
-  };
-
-  const e = clamp(eco);
-  const t = clamp(transgresion);
-  const k = clamp(katarsis);
+  const e = clampScore(eco);
+  const t = clampScore(transgresion);
+  const k = clampScore(katarsis);
 
   const suma = e + t + k;
   if (suma === 0) return '#222222';
 
-  // Vértices más separados cromáticamente (evita que eco + katarsis = verde)
-  const palEco = { r: 28, g: 145, b: 255 };         // Azul eléctrico / cian profundo
-  const palTransgresion = { r: 225, g: 29, b: 72 }; // Rojo carmesí / frambuesa
-  const palKatarsis = { r: 250, g: 190, b: 18 };    // Oro / ámbar cálido
+  const palEco = COLORES_SENTIMIENTO.eco;
+  const palTransgresion = COLORES_SENTIMIENTO.transgresion;
+  const palKatarsis = COLORES_SENTIMIENTO.katarsis;
 
-  // Restamos el suelo común para que valores altos parecidos no se aplasten
   const minVal = Math.min(e, t, k);
   const diffE = Math.max(e - minVal * 0.75, 0);
   const diffT = Math.max(t - minVal * 0.75, 0);
   const diffK = Math.max(k - minVal * 0.75, 0);
 
-  // Potencia para que el eje dominante abra el color
   const gamma = 2.4;
   const wE = Math.pow(diffE + 0.5, gamma);
   const wT = Math.pow(diffT + 0.5, gamma);
@@ -53,113 +51,269 @@ function obtenerColorEmocionalOrfeo(eco = 0, transgresion = 0, katarsis = 0) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-function TarjetaPoemaEmocional({ eco = 0, transgresion = 0, katarsis = 0, titulo }) {
-  const colorCentro = obtenerColorEmocionalOrfeo(eco, transgresion, katarsis);
-  const colorTexto = obtenerColorTextoOptimo(colorCentro);
+function useEnViewport(triggerKey) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
 
-  const valEco = Math.min(Math.max(eco, 0), 100);
-  const valTrans = Math.min(Math.max(transgresion, 0), 100);
-  const valKat = Math.min(Math.max(katarsis, 0), 100);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
 
-  const alphaEco = valEco / 100;
-  const alphaTransgresion = valTrans / 100;
-  const alphaKatarsis = valKat / 100;
+    setVisible(false);
 
-  // 1. Núcleo central ampliado: el color sólido abarca hasta el 60% y el desvanecimiento llega hasta el 90%
-  const estiloFondoEstatico = {
-    background: `radial-gradient(ellipse at center, ${colorCentro}ff 0%, ${colorCentro}cc 60%, ${colorCentro}44 80%, transparent 95%)`,
+    let active = true;
+    let rafId = 0;
+
+    const activar = () => {
+      if (!active) return;
+      rafId = requestAnimationFrame(() => {
+        if (active) setVisible(true);
+      });
+    };
+
+    const comprobarRect = () => {
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      if (rect.width === 0 && rect.height === 0) return false;
+      if (rect.top < vh + 40 && rect.bottom > -40) {
+        activar();
+        return true;
+      }
+      return false;
+    };
+
+    let observer;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting || entry.intersectionRatio > 0)) {
+            activar();
+            observer.disconnect();
+          }
+        },
+        { threshold: 0.05, rootMargin: '40px 0px' }
+      );
+      observer.observe(el);
+    }
+
+    const onScrollOrResize = () => {
+      if (comprobarRect() && observer) observer.disconnect();
+    };
+
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+
+    const timer = setTimeout(() => {
+      if (comprobarRect() && observer) observer.disconnect();
+    }, 60);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+      if (observer) observer.disconnect();
+    };
+  }, [triggerKey]);
+
+  return { ref, visible };
+}
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function sectorPath(cx, cy, r, startAngle, endAngle) {
+  const start = polarToCartesian(cx, cy, r, endAngle);
+  const end = polarToCartesian(cx, cy, r, startAngle);
+  const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+
+  return [
+    `M ${cx} ${cy}`,
+    `L ${start.x} ${start.y}`,
+    `A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`,
+    'Z',
+  ].join(' ');
+}
+
+function GraficoQuesitos({
+  eco = 0,
+  transgresion = 0,
+  katarsis = 0,
+  visible: visibleProp,
+  mostrarLeyenda = true,
+  size = 'md', // 'xs' | 'sm' | 'md' | 'lg' | número en px
+  className = '',
+}) {
+  const valEco = clampScore(eco);
+  const valTrans = clampScore(transgresion);
+  const valKat = clampScore(katarsis);
+
+  const triggerKey = `${valEco}|${valTrans}|${valKat}`;
+  const { ref, visible: visibleAuto } = useEnViewport(triggerKey);
+  const visible = typeof visibleProp === 'boolean' ? visibleProp : visibleAuto;
+
+  const esNumerico = typeof size === 'number' && Number.isFinite(size);
+  const tamanoPx = esNumerico ? size : null;
+  const esPequeno = (esNumerico && size <= 72) || size === 'xs' || size === 'sm';
+
+  const presetClasses = {
+    xs: 'w-10 h-10',
+    sm: 'w-16 h-16',
+    md: 'w-56 h-56 md:w-72 md:h-72',
+    lg: 'w-64 h-64 md:w-80 md:h-80',
   };
 
-  // 2. Fondo dinámico de ondas laterales
-  const estiloOndasLaterales = {
-    background: `linear-gradient(90deg, 
-      rgba(64, 224, 208, ${alphaEco}) 0%, 
-      rgba(196, 30, 58, ${alphaTransgresion}) 25%, 
-      ${colorCentro}66 50%, 
-      rgba(196, 30, 58, ${alphaTransgresion}) 75%, 
-      rgba(255, 215, 0, ${alphaKatarsis}) 100%
-    ), #FFFFFF`,
-    backgroundSize: '200% 100%',
-    animation: 'ondasLaterales 8s ease-in-out infinite alternate',
-  };
+  const svgClass = esNumerico ? 'shrink-0 overflow-visible' : `${presetClasses[size] || presetClasses.md} shrink-0 overflow-visible`;
+  const svgStyle = esNumerico ? { width: `${tamanoPx}px`, height: `${tamanoPx}px` } : undefined;
+
+  const valores = [
+    { label: 'Eco', value: valEco, rgb: COLORES_SENTIMIENTO.eco },
+    { label: 'Transgresión', value: valTrans, rgb: COLORES_SENTIMIENTO.transgresion },
+    { label: 'Katarsis', value: valKat, rgb: COLORES_SENTIMIENTO.katarsis },
+  ];
+
+  const total = valores.reduce((acc, item) => acc + item.value, 0);
+  const cx = 100;
+  const cy = 100;
+
+  const rMin = 62;
+  const rMax = 98;
+  const nucleoRadio = esPequeno ? 24 : 18;
+  const strokeSector = esPequeno ? 4 : 2;
+  const strokeNucleo = esPequeno ? 4.5 : 2.5;
+
+  let acumulado = 0;
+  const sectores =
+    total > 0
+      ? valores.map((item) => {
+          const proporcion = item.value / total;
+          const start = acumulado;
+          const sweep = proporcion * 360;
+          acumulado += sweep;
+
+          const radioSector = rMin + proporcion * (rMax - rMin);
+          const colorInterpolado = mezclarConBlanco(item.rgb, item.value);
+
+          return {
+            ...item,
+            proporcion,
+            start,
+            end: acumulado,
+            radioSector,
+            colorInterpolado,
+          };
+        })
+      : [];
+
+  const colorNucleo = obtenerColorEmocionalOrfeo(valEco, valTrans, valKat);
 
   return (
-    <>
-      <style>{`
-        @keyframes ondasLaterales {
-          0% { background-position: 0% 50%; }
-          100% { background-position: 100% 50%; }
-        }
-      `}</style>
-
-      <div 
-        className="p-6 transition-all duration-300 border border-white/30 relative overflow-hidden "
-        //style={estiloOndasLaterales}
+    <div
+      ref={ref}
+      className={`flex ${esPequeno ? 'flex-row items-center gap-2.5' : 'flex-col sm:flex-row items-center justify-center md:justify-end gap-6'} ${className}`}
+    >
+      <svg
+        viewBox="0 0 200 200"
+        className={svgClass}
+        style={svgStyle}
+        role="img"
+        aria-label="Gráfico de quesito emocional"
       >
-        {/* Capa estática del núcleo de mezcla (más ancho) */}
-        <div 
-          className="absolute inset-0 pointer-events-none" 
-         //style={estiloFondoEstatico} 
+        <circle cx={cx} cy={cy} r={rMax} fill="rgba(0,0,0,0.03)" />
+
+        {sectores.map((s, idx) => {
+          if (s.end - s.start <= 0.01) return null;
+          return (
+            <path
+              key={s.label}
+              d={sectorPath(cx, cy, s.radioSector, s.start, s.end)}
+              fill={s.colorInterpolado}
+              stroke="#ffffff"
+              strokeWidth={strokeSector}
+              style={{
+                transformOrigin: `${cx}px ${cy}px`,
+                transform: visible ? 'scale(1)' : 'scale(0.15)',
+                opacity: visible ? 1 : 0,
+                transition: `transform 650ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 110}ms, opacity 400ms ease ${idx * 110}ms`,
+              }}
+            />
+          );
+        })}
+
+        <circle
+          cx={cx}
+          cy={cy}
+          r={nucleoRadio}
+          fill={colorNucleo}
+          stroke="#ffffff"
+          strokeWidth={strokeNucleo}
         />
+      </svg>
 
-        {/* Contenido de la tarjeta */}
-        <div className="relative z-10 flex flex-col gap-4" style={{ color: colorTexto }}>
-          <h3 className="text-xl font-bold">{titulo}</h3>
-         
-          
-          <div className="grid md:grid-cols-2 md:container">
-             <div className='hidden md:block'>
-           <img src='/img/orpheo.svg' style={{opacity:.1}}/>
-          </div>
-          <div className=' my-auto items-center column'>
- {/* Barra Eco */}
-            <div className="flex items-center gap-3">
-              <span className="w-28 flex items-center gap-1.5 font-medium">
-                <span className="icon icon-eco text-orfeo-eco" /> Eco:
-              </span>
-              <div className="flex-1 h-2.5 bg-black/10 rounded-full overflow-hidden p-0.5 backdrop-blur-xs">
-                <div 
-                  className="h-full rounded-full transition-all duration-500" 
-                  style={{ width: `${valEco}%`, backgroundColor: '#40E0D0' }}
+      {mostrarLeyenda ? (
+        <ul className={esPequeno ? 'space-y-0.5 text-[11px] leading-tight' : 'space-y-1.5 text-sm'}>
+          {valores.map((item) => {
+            const swatch = mezclarConBlanco(item.rgb, item.value);
+            const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
+            return (
+              <li key={item.label} className="flex items-center gap-1.5">
+                <span
+                  className={`inline-block rounded-xs border border-black/15 ${esPequeno ? 'h-2 w-2' : 'h-3 w-3'}`}
+                  style={{ backgroundColor: swatch }}
                 />
-              </div>
-              <span className="w-8 text-right font-bold text-xs">{valEco}</span>
-            </div>
-
-            {/* Barra Transgresión */}
-            <div className="flex items-center gap-3">
-              <span className="w-28 flex items-center gap-1.5 font-medium">
-                <span className="icon icon-transgresion text-orfeo-transgresion" /> Transgresión:
-              </span>
-              <div className="flex-1 h-2.5 bg-black/10 rounded-full overflow-hidden p-0.5 backdrop-blur-xs">
-                <div 
-                  className="h-full rounded-full transition-all duration-500" 
-                  style={{ width: `${valTrans}%`, backgroundColor: '#C41E3A' }}
-                />
-              </div>
-              <span className="w-8 text-right font-bold text-xs">{valTrans}</span>
-            </div>
-
-            {/* Barra Katarsis */}
-            <div className="flex items-center gap-3">
-              <span className="w-28 flex items-center gap-1.5 font-medium">
-                <span className="icon icon-katarsis text-orfeo-katarsis" /> Katarsis:
-              </span>
-              <div className="flex-1 h-2.5 bg-black/10 rounded-full overflow-hidden p-0.5 backdrop-blur-xs">
-                <div 
-                  className="h-full rounded-full transition-all duration-500" 
-                  style={{ width: `${valKat}%`, backgroundColor: '#FFD700' }}
-                />
-              </div>
-              <span className="w-8 text-right font-bold text-xs">{valKat}</span>
-            </div>
-          </div>
-           
-          </div>
-        </div>
-      </div>
-    </>
+                {!esPequeno ? <span className="font-medium">{item.label}:</span> : null}
+                <span className="font-bold tabular-nums">{item.value}</span>
+                {!esPequeno ? <span className="text-xs opacity-70 tabular-nums">({pct}%)</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 
-export {TarjetaPoemaEmocional,obtenerColorEmocionalOrfeo}
+function TarjetaPoemaEmocional({ eco = 0, transgresion = 0, katarsis = 0, titulo }) {
+  const valEco = clampScore(eco);
+  const valTrans = clampScore(transgresion);
+  const valKat = clampScore(katarsis);
+
+  const triggerKey = `${titulo ?? ''}|${valEco}|${valTrans}|${valKat}`;
+  const { ref, visible } = useEnViewport(triggerKey);
+
+  return (
+    <div className="p-6 transition-all duration-300 border border-white/30 relative overflow-hidden">
+      <div className="relative z-10 flex flex-col gap-4">
+        {titulo ? <h3 className="text-xl font-bold">{titulo}</h3> : null}
+
+        <div className="grid md:grid-cols-2 md:container items-center gap-6">
+          <div className="hidden md:block">
+            <img src="/img/orpheo.svg" alt="" style={{ opacity: 0.1 }} />
+          </div>
+
+          <div ref={ref} className="my-auto">
+            <GraficoQuesitos
+              eco={valEco}
+              transgresion={valTrans}
+              katarsis={valKat}
+              visible={visible}
+              size="md"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export {
+  TarjetaPoemaEmocional,
+  GraficoQuesitos,
+  obtenerColorEmocionalOrfeo,
+};

@@ -1,8 +1,8 @@
 import ContentPoem from "@/app/poema/[poema]/_ContentPoem";
 import PoemChips from "@/components/PoemChips";
 import Link from "next/link";
-import Tooltip from "@mui/material/Tooltip";
-import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
+
+import { obtenerColorEmocionalOrfeo } from "@/utils/poemColor";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth"; // ajusta a tu ruta real
 import CabeceraPoema from "./CabeceraPoema";
@@ -270,6 +270,7 @@ export default async function PagePoem(props) {
   });
 
 
+  console.log('color en poema ',color)
   return (
     <>
       <script

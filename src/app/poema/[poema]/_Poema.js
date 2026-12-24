@@ -2,6 +2,7 @@ import Estrofa from "@/components/_Estrofa"
 import Link from "next/link"
 import { CircularProgress } from "@mui/material"
 import './_Poema.css'
+import obtenerColorEmocionalPersonalizado from "@/components/functions/poemColor";
 import { TarjetaPoemaEmocional, obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional"
 
 export default function Poema({ poema, relacionados, esAutordelPoema }) {
@@ -16,9 +17,11 @@ export default function Poema({ poema, relacionados, esAutordelPoema }) {
   }
   
 
-  const color = obtenerColorEmocionalOrfeo(poemaData.poema.eco, poemaData.poema.transgresion, poemaData.poema.katarsis);
+  console.log('poema',poema)
 
-  console.log('relacionados',relacionados)
+  const color = obtenerColorEmocionalPersonalizado(poemaData.poema.eco, poemaData.poema.transgresion, poemaData.poema.katarsis);
+
+  console.log('color en poema',color)
   return (
     <>
       <section className="text-center mb-9 md:text-center font-sans text-onyx text-2xl p-3" >

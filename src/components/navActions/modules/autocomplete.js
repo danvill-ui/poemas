@@ -16,7 +16,8 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 import { setQuery, toggleTema, setOpen, setPage, fetchPoemas } from "@/lib/store/searchSlice";
-import { obtenerColorEmocionalOrfeo } from "@/components/Poema/TarjetaPoemaEmocional";
+import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
+import { obtenerColorEmocionalOrfeo } from "@/utils/poemColor";
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
@@ -652,13 +653,12 @@ export default function CustomSearchDropdown() {
                           />
                         </Box>
                       </Box>
-
                       <Box
-                        className="hidden md:flex items-center justify-end gap-1.5 flex-wrap max-w-[42%]"
+                        className="hidden md:flex items-center justify-end gap-1.5 flex-wrap max-w-[46%]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {option?.temas_clave?.length
-                          ? option.temas_clave.slice(0, 3).map((el, index) => (
+                          ? option.temas_clave.map((el, index) => (
                               <TemaChip
                                 key={`${option.poema_id}-${el}-${index}`}
                                 tema={el}
@@ -670,23 +670,50 @@ export default function CustomSearchDropdown() {
                           : null}
                       </Box>
 
-                      <Tooltip
-                        title={`Eco: ${option.eco ?? '-'} | Transgresión: ${option.transgresion ?? '-'} | Katarsis: ${option.katarsis ?? '-'}`}
-                        arrow
-                      >
-                        <Box
-                          aria-label="Firma emocional del poema"
-                          sx={{
-                            display: { xs: 'none', md: 'flex' },
-                            width: 34,
-                            height: 34,
-                            borderRadius: '10px',
-                            flexShrink: 0,
-                            backgroundColor: colorEmocional,
-                            border: '1px solid rgba(0, 0, 0, 0.12)',
-                            boxShadow: `0 0 0 2px #fff, 0 2px 8px ${colorEmocional}55`,
-                          }}
-                        />
+                         <Tooltip
+  title={
+    <div className="p-1">
+      <GraficoQuesitos
+        eco={option.eco}
+        transgresion={option.transgresion}
+        katarsis={option.katarsis}
+        visible={true}
+        size="md"
+        mostrarLeyenda={true}
+      />
+    </div>
+  }
+  arrow
+  enterDelay={120}
+  leaveDelay={100}
+  slotProps={{
+    tooltip: {
+      sx: {
+        bgcolor: 'rgba(255, 255, 255, 0.96)',
+        color: '#111827',
+        border: '1px solid rgba(0, 0, 0, 0.12)',
+        boxShadow: 3,
+        maxWidth: 'none',
+      },
+    },
+    arrow: {
+      sx: {
+        color: 'rgba(255, 255, 255, 0.96)',
+      },
+    },
+    popper: {
+      sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
+    },
+  }}
+>
+                        <span
+    className="inline-flex items-center shrink-0"
+    onMouseDown={(e) => e.stopPropagation()} // evita que el Autocomplete capture el foco/cierre
+  >
+
+                            <GraficoQuesitos eco={option.eco} transgresion={option.transgresion} katarsis={option.katarsis} size={'xs'} mostrarLeyenda={false}/>
+
+  </span>
                       </Tooltip>
                     </Box>
                   );
