@@ -15,11 +15,18 @@ import {
 } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
-import { setQuery, toggleTema, setOpen, setPage, fetchPoemas } from "@/lib/store/searchSlice";
+import {
+  setQuery,
+  toggleTema,
+  setOpen,
+  setPage,
+  setPreserveOpenOnNavigation,
+  fetchPoemas,
+} from "@/lib/store/searchSlice";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
-import { obtenerColorEmocionalOrfeo } from "@/utils/poemColor";
+
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
@@ -77,19 +84,16 @@ function TemaChip({ tema, index, isSelected, onToggle }) {
 }
 
 function VersoAleatorioFila({ poemaId, versoInicial }) {
-  const [verso, setVerso] = useState(versoInicial ?? null);
-  const [cargando, setCargando] = useState(versoInicial === undefined && Boolean(poemaId));
+  const [resultado, setResultado] = useState(() => ({
+    poemaId,
+    verso: versoInicial ?? null,
+    cargando: versoInicial === undefined && Boolean(poemaId),
+  }));
 
   useEffect(() => {
-    if (!poemaId) return;
-    if (versoInicial !== undefined) {
-      setVerso(versoInicial);
-      setCargando(false);
-      return;
-    }
+    if (!poemaId || versoInicial !== undefined) return;
 
     const controller = new AbortController();
-    setCargando(true);
 
     fetch(`${API_BASE}/poema/${poemaId}/verso-aleatorio`, {
       method: "GET",
@@ -97,23 +101,34 @@ function VersoAleatorioFila({ poemaId, versoInicial }) {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && typeof data.verso === "string") {
-          setVerso(data.verso);
+        if (!controller.signal.aborted) {
+          setResultado({
+            poemaId,
+            verso: typeof data?.verso === "string" ? data.verso : null,
+            cargando: false,
+          });
         }
       })
       .catch((err) => {
-        if (err?.name !== "AbortError") {
+        if (!controller.signal.aborted && err?.name !== "AbortError") {
           console.error(`Error cargando verso para poema ${poemaId}:`, err);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setCargando(false);
+          setResultado({ poemaId, verso: null, cargando: false });
         }
       });
 
     return () => controller.abort();
   }, [poemaId, versoInicial]);
+
+  const resultadoActual = resultado.poemaId === poemaId;
+  const verso = versoInicial !== undefined
+    ? versoInicial
+    : resultadoActual
+      ? resultado.verso
+      : null;
+  const cargando =
+    versoInicial === undefined &&
+    Boolean(poemaId) &&
+    (!resultadoActual || resultado.cargando);
 
   if (cargando) {
     return (
@@ -140,6 +155,7 @@ export default function CustomSearchDropdown() {
     options,
     totalCount,
     loading,
+    error,
     open,
     page,
     hasMore,
@@ -149,6 +165,7 @@ export default function CustomSearchDropdown() {
     appliedPage,
   } = useSelector((state) => state.search);
   const router = useRouter();
+  const pathname = usePathname();
 
   const inputRef = useRef(null);
   const containerRef = useRef(null);
@@ -160,10 +177,6 @@ export default function CustomSearchDropdown() {
   const activeSearchPromiseRef = useRef(null);
   const activePaginationPromiseRef = useRef(null);
   const inFlightSearchKeyRef = useRef(null);
-
-  const versosCacheRef = useRef({});
-  const inFlightVersosRef = useRef(new Set());
-  const [, setVersosVersion] = useState(0);
 
   const abortQuerySearch = useCallback(() => {
     if (debounceRef.current) {
@@ -239,6 +252,7 @@ export default function CustomSearchDropdown() {
     (nextQuery, nextTemas) => {
       abortQuerySearch();
       debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
         if (isComposingRef.current) return;
         dispatch(setPage(1));
         scrollToTop();
@@ -257,7 +271,7 @@ export default function CustomSearchDropdown() {
 
   // Al abrir: solo busca si Redux no tiene ya resultados para (query, selectedTemas, page)
   useEffect(() => {
-    if (!open) return;
+    if (!open || debounceRef.current || isComposingRef.current) return;
 
     const currentCriteria = buildCriteriaKey(query, selectedTemas);
     const appliedCriteria = buildCriteriaKey(appliedQuery, appliedTemas);
@@ -282,62 +296,6 @@ export default function CustomSearchDropdown() {
     options.length,
     startFetch,
   ]);
-
-  // Carga de versos aleatorios en lote sin re-disparar por `versosCache`
-  useEffect(() => {
-    if (!Array.isArray(options) || options.length === 0) return;
-
-    const pendientes = options
-      .map((opt) => opt?.poema_id)
-      .filter(
-        (id) =>
-          id &&
-          !Object.prototype.hasOwnProperty.call(versosCacheRef.current, id) &&
-          !inFlightVersosRef.current.has(id)
-      );
-
-    if (pendientes.length === 0) return;
-
-    pendientes.forEach((id) => inFlightVersosRef.current.add(id));
-    const controller = new AbortController();
-
-    Promise.all(
-      pendientes.map(async (id) => {
-        try {
-          const res = await fetch(`${API_BASE}/poema/${id}/verso-aleatorio`, {
-            method: "GET",
-            signal: controller.signal,
-          });
-          if (!res.ok) return [id, null];
-          const data = await res.json();
-          return [id, typeof data?.verso === "string" ? data.verso : null];
-        } catch (err) {
-          if (err?.name === "AbortError") return [id, undefined];
-          return [id, null];
-        } finally {
-          inFlightVersosRef.current.delete(id);
-        }
-      })
-    ).then((entradas) => {
-      if (controller.signal.aborted) return;
-
-      let changed = false;
-      for (const [id, verso] of entradas) {
-        if (verso !== undefined && versosCacheRef.current[id] !== verso) {
-          versosCacheRef.current[id] = verso;
-          changed = true;
-        }
-      }
-      if (changed) {
-        setVersosVersion((v) => v + 1);
-      }
-    });
-
-    return () => {
-      controller.abort();
-      pendientes.forEach((id) => inFlightVersosRef.current.delete(id));
-    };
-  }, [options]);
 
   const handleChipClick = (e, el) => {
     e.stopPropagation();
@@ -366,6 +324,7 @@ export default function CustomSearchDropdown() {
       distanceToBottom > threshold ||
       !hasMore ||
       loading ||
+      error ||
       inFlightSearchKeyRef.current ||
       activePaginationPromiseRef.current ||
       options.length === 0
@@ -563,7 +522,7 @@ export default function CustomSearchDropdown() {
             >
               {loading ? <CircularProgress size={12} color="inherit" /> : options.length}
               {' / '}
-              {totalCount ? totalCount : <CircularProgress size={12} color="inherit" />}
+              {loading ? <CircularProgress size={12} color="inherit" /> : totalCount}
             </Typography>
           </Box>
 
@@ -586,6 +545,34 @@ export default function CustomSearchDropdown() {
               position: 'relative',
             }}
           >
+            {error && (
+              <Box
+                role="alert"
+                sx={{
+                  p: 2,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 2,
+                  backgroundColor: '#fff7ed',
+                  borderBottom: '1px solid #fed7aa',
+                }}
+              >
+                <Typography variant="body2" className="text-onyx">
+                  No se pudo cargar la búsqueda.
+                </Typography>
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-gold hover:underline"
+                  onClick={() =>
+                    startFetch(page, query, selectedTemas, { isPagination: page > 1 })
+                  }
+                >
+                  Reintentar
+                </button>
+              </Box>
+            )}
+
             {isInitialLoadingFirstPage ? (
               <Box sx={{ p: 0 }}>
                 {[1, 2, 3, 4, 5].map((item) => (
@@ -612,10 +599,10 @@ export default function CustomSearchDropdown() {
                   </Box>
                 ))}
               </Box>
-            ) : sortedOptions.length === 0 && !loading ? (
+            ) : sortedOptions.length === 0 && !loading && !error ? (
               <Box sx={{ p: 3, textAlign: 'center' }}>
                 <Typography variant="body2" className="text-gray-500">
-                  No se encontraron versos...
+                  No se encontraron poemas...
                 </Typography>
               </Box>
             ) : (
@@ -627,25 +614,18 @@ export default function CustomSearchDropdown() {
                 }}
               >
                 {sortedOptions.map((option) => {
-                  const colorEmocional = obtenerColorEmocionalOrfeo(
-                    option.eco,
-                    option.transgresion,
-                    option.katarsis
-                  );
-                  const tieneCache = Object.prototype.hasOwnProperty.call(
-                    versosCacheRef.current,
-                    option.poema_id
-                  );
-                  const versoCacheado = tieneCache
-                    ? versosCacheRef.current[option.poema_id]
-                    : option.verso_aleatorio;
-
                   return (
                     <Box
                       key={option.poema_id}
                       onClick={() => {
                         if (option.enlace_poema) {
-                          closeDropdown();
+                          const targetPath = new URL(
+                            option.enlace_poema,
+                            window.location.href
+                          ).pathname;
+                          if (targetPath !== pathname) {
+                            dispatch(setPreserveOpenOnNavigation(true));
+                          }
                           router.push(option.enlace_poema);
                         }
                       }}
@@ -684,7 +664,7 @@ export default function CustomSearchDropdown() {
                           </Typography>
                           <VersoAleatorioFila
                             poemaId={option.poema_id}
-                            versoInicial={versoCacheado}
+                            versoInicial={option.verso_aleatorio}
                           />
                         </Box>
                       </Box>

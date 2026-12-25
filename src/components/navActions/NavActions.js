@@ -1,12 +1,17 @@
 'use client';
 
 import { Button, Tooltip } from "@mui/material";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import AutoComplete from './modules/autocomplete';
 import AutoresPorLetra from "./modules/searchPoetas";
 import { useSelector, useDispatch } from "react-redux";
-import { setOpen, setActiveButton, setActivePanel } from "@/lib/store/searchSlice";
+import {
+  setOpen,
+  setActiveButton,
+  setActivePanel,
+  setPreserveOpenOnNavigation,
+} from "@/lib/store/searchSlice";
 import { useSession } from "next-auth/react"
 import AuthForm from "@/app/login/AuthForm";
 
@@ -20,24 +25,28 @@ export default function NavActions() {
 
   console.log("Session data in NavActions:", session);
 
-  const { open, activeBtn } = useSelector((state) => state.search);
+  const { open, activeBtn, preserveOpenOnNavigation } = useSelector((state) => state.search);
 
   const handleClick = (btnId) => {
     dispatch(setActivePanel(btnId));
   };
 
-  const reset = () => {
+  const reset = useCallback(() => {
     dispatch(setOpen(false));
     dispatch(setActiveButton(null));
-  };
+  }, [dispatch]);
 
   // Cerrar solo al navegar a otra ruta (no en el montaje inicial)
   useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
-      reset();
+      if (preserveOpenOnNavigation) {
+        dispatch(setPreserveOpenOnNavigation(false));
+      } else {
+        reset();
+      }
     }
-  }, [pathname]);
+  }, [pathname, preserveOpenOnNavigation, dispatch, reset]);
 
   // Cerrar al hacer clic fuera cuando el panel está abierto
   useEffect(() => {
@@ -55,7 +64,7 @@ export default function NavActions() {
 
     document.addEventListener("click", handleClickOutside);
     return () => document.removeEventListener("click", handleClickOutside);
-  }, [open]);
+  }, [open, reset]);
 
   return (
     <div className="relative ms-auto">

@@ -14,29 +14,20 @@ export const fetchPoemas = createAsyncThunk(
   async ({ page = 1, query = '', temas = [] }, { rejectWithValue, signal }) => {
     try {
       const offset = (page - 1) * PAGE_SIZE;
-
-      const host = await fetch('/api/getURL', { signal });
-      if (!host.ok) {
-        return rejectWithValue(`Error al obtener la URL de la API (${host.status})`);
-      }
-
-      const { orfeoApiUrl } = await host.json();
-      if (signal.aborted) {
-        return rejectWithValue({ aborted: true });
-      }
-
-      let url = `${orfeoApiUrl}/poema/search?limit=${PAGE_SIZE}&offset=${offset}`;
-
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String(offset),
+      });
       if (query && query.trim()) {
-        url += `&q=${encodeURIComponent(query.trim())}`;
+        params.set('q', query.trim());
       }
 
       const temasNormalizados = normalizeTemas(temas);
       if (temasNormalizados.length > 0) {
-        url += `&temas=${encodeURIComponent(temasNormalizados.join(','))}`;
+        params.set('temas', temasNormalizados.join(','));
       }
 
-      const response = await fetch(url, { signal });
+      const response = await fetch(`/api/poemas/buscar?${params.toString()}`, { signal });
       if (!response.ok) {
         return rejectWithValue(`Error en búsqueda de poemas (${response.status})`);
       }
@@ -71,6 +62,7 @@ const searchSlice = createSlice({
     error: null,
     open: false,
     activeBtn: null,
+    preserveOpenOnNavigation: false,
     page: 1,
     hasMore: true,
     sortBy: null,
@@ -127,7 +119,11 @@ const searchSlice = createSlice({
       if (!action.payload) {
         state.activeBtn = null;
         state.loading = false;
+        state.preserveOpenOnNavigation = false;
       }
+    },
+    setPreserveOpenOnNavigation: (state, action) => {
+      state.preserveOpenOnNavigation = action.payload;
     },
     setActiveButton: (state, action) => {
       state.activeBtn = action.payload;
@@ -148,6 +144,7 @@ const searchSlice = createSlice({
       state.hasMore = true;
       state.open = false;
       state.activeBtn = null;
+      state.preserveOpenOnNavigation = false;
       state.loading = false;
       state.error = null;
       state.currentRequestId = null;
@@ -156,6 +153,7 @@ const searchSlice = createSlice({
       state.appliedPage = 0;
     },
     setActivePanel: (state, action) => {
+      state.preserveOpenOnNavigation = false;
       const btnId = action.payload; // 'search' | 'door' | 'list' | null
       if (!btnId || (state.open && state.activeBtn === btnId)) {
         state.open = false;
@@ -212,6 +210,7 @@ export const {
   toggleTema,
   setSelectedTemas,
   setOpen,
+  setPreserveOpenOnNavigation,
   setActiveButton,
   setPage,
   setSortBy,

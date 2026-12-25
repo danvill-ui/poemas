@@ -2,64 +2,56 @@
 import { Chip } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useDispatch, useSelector } from "react-redux";
-import { toggleTema, setOpen, setActiveButton, fetchPoemas } from "@/lib/store/searchSlice";
+import { toggleTema, setOpen, setActiveButton } from "@/lib/store/searchSlice";
+
+function TemaChip({ tema, index, selected, onClick }) {
+  const iconClass = useTermIcon(tema);
+  const className = selected
+    ? `!text-white !cursor-pointer !bg-gold font-bold ${
+        index > 0 ? 'border border-gold' : ''
+      }`
+    : `!text-white !cursor-pointer ${
+        index === 0 ? '!bg-aegean' : 'fw-semibold !bg-aegean'
+      }`;
+
+  return (
+    <Chip
+      onClick={(e) => onClick(e, tema)}
+      icon={<span className={`${iconClass} text-lg !text-white`} />}
+      onDelete={selected ? (e) => onClick(e, tema) : undefined}
+      deleteIcon={<span className="ph ph-x text-white text-sm" />}
+      className={className}
+      label={tema}
+    />
+  );
+}
 
 export default function PoemChips({ temas }) {
   const dispatch = useDispatch();
-  // 💡 Extraemos selectedTemas (array) del store global
-  const { query, selectedTemas } = useSelector((state) => state.search);
+  const { selectedTemas } = useSelector((state) => state.search);
 
   if (!temas?.length) return null;
 
-  const handleChipClick = (e, el) => {
+  const handleChipClick = (e, tema) => {
     e.stopPropagation();
     e.preventDefault();
     
-    // Keep the topic click from closing the dropdown or navigating a parent link.
     dispatch(setOpen(true));
-    
-    dispatch(toggleTema(el));
+    dispatch(toggleTema(tema));
     dispatch(setActiveButton("search"));
-    
-    const nuevoArrayTemas = selectedTemas.includes(el)
-      ? selectedTemas.filter(t => t !== el)
-      : [...selectedTemas, el];
-
-    dispatch(fetchPoemas({ page: 1, query, temas: nuevoArrayTemas }));
   };
 
   return (
     <div className="flex flex-wrap justify-center items-center w-full gap-2 my-5">
-      {/* Primer tema clave (con su icono correspondiente) */}
-      {(() => {
-        const isSelected = selectedTemas.includes(temas[0]);
-        return (
-          <Chip 
-            onClick={(e) => handleChipClick(e, temas[0])}
-            icon={<span className={`${useTermIcon(temas[0])} text-lg !text-white`} />}
-            onDelete={isSelected ? (e) => handleChipClick(e, temas[0]) : undefined}
-            deleteIcon={<span className="ph ph-x text-white text-sm" />}
-            className={`!text-white !cursor-pointer ${isSelected ? '!bg-gold font-bold' : '!bg-aegean'}`} 
-            label={temas[0]} 
-          />
-        );
-      })()}
-      
-      {/* Resto de temas clave secundarios */}
-      {temas.slice(1).map((el, index) => {
-        const isSelected = selectedTemas.includes(el);
-        return (
-          <Chip 
-            key={index}
-            icon={<span className={`${useTermIcon(el)} text-lg !text-white`} />}
-            onClick={(e) => handleChipClick(e, el)}
-            onDelete={isSelected ? (e) => handleChipClick(e, el) : undefined}
-            deleteIcon={<span className="ph ph-x text-sm text-white" />}
-            className={`cursor-pointer ${isSelected ? '!bg-gold !text-white font-bold border border-gold' : '!text-white fw-semibold !bg-aegean'}`} 
-            label={el} 
-          />
-        );
-      })}
+      {temas.map((tema, index) => (
+        <TemaChip
+          key={tema}
+          tema={tema}
+          index={index}
+          selected={selectedTemas.includes(tema)}
+          onClick={handleChipClick}
+        />
+      ))}
     </div>
   );
 }

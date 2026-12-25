@@ -4,8 +4,6 @@ import { getPoetasDestacados } from "./data/poetas";
 import { useEffect, useState } from "react";
 import { getPoemasDestacados } from "./data/poema";
 import CircularProgress from "@mui/material/CircularProgress";
-import Link from "next/link";
-import './video.css'
 import PresentacionOrfeo from "@/components/main/Presentacion";
 
 export default function HomePage() {

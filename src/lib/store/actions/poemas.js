@@ -2,11 +2,8 @@ export const fetchPoemas = createAsyncThunk(
   'search/fetchPoemas',
   async ({ page, query, temas }, { rejectWithValue, signal }) => {
     try {
+      
       const offset = (page - 1) * 20;
-      const host = await fetch('/api/getURL', { signal });
-      if (!host.ok) {
-        return rejectWithValue(`Error al obtener la URL de la API (${host.status})`);
-      }
 
       const { orfeoApiUrl } = await host.json();
       if (signal.aborted) {
