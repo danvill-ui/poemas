@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE = process.env.NEXT_PUBLIC_ORFEOAPI_URL || 'http://localhost:4000';
 
 export default function ScorePoemButton({ poemaId, initialScores = null }) {
   const [scores, setScores] = useState(initialScores);
