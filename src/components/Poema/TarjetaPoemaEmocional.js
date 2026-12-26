@@ -158,9 +158,10 @@ function GraficoQuesitos({
   const { ref, visible: visibleAuto } = useEnViewport(triggerKey);
   const visible = typeof visibleProp === 'boolean' ? visibleProp : visibleAuto;
 
+  const esXs = size === 'xs';
   const esNumerico = typeof size === 'number' && Number.isFinite(size);
   const tamanoPx = esNumerico ? size : null;
-  const esPequeno = (esNumerico && size <= 72) || size === 'xs' || size === 'sm';
+  const esPequeno = (esNumerico && size <= 72) || esXs || size === 'sm';
 
   const presetClasses = {
     xs: 'w-10 h-10',
@@ -230,7 +231,9 @@ function GraficoQuesitos({
     <div
       ref={ref}
       className={`flex ${
-        esPequeno
+        esXs
+          ? 'flex-row items-center gap-1 p-0.5'
+          : esPequeno
           ? 'flex-row items-center gap-2.5'
           : 'flex-col sm:flex-row items-center justify-center md:justify-end gap-6'
       } ${className}`}
@@ -293,12 +296,23 @@ function GraficoQuesitos({
       </svg>
 
       {mostrarLeyenda ? (
-        <ul className={esPequeno ? 'space-y-0.5 text-[11px] leading-tight' : 'space-y-1.5 text-sm'}>
+        <ul
+          className={
+            esXs
+              ? 'space-y-0 text-[10px] leading-none'
+              : esPequeno
+              ? 'space-y-0.5 text-[11px] leading-tight'
+              : 'space-y-1.5 text-sm'
+          }
+        >
           {valores.map((item) => {
             const swatch = mezclarConBlanco(item.rgb, item.value);
             const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
             return (
-              <li key={item.label} className="flex items-center gap-1.5">
+              <li
+                key={item.label}
+                className={`flex items-center ${esXs ? 'gap-1' : 'gap-1.5'}`}
+              >
                 <span
                   className={`inline-block rounded-xs border border-black/15 ${
                     esPequeno ? 'h-2 w-2' : 'h-3 w-3'
@@ -319,7 +333,13 @@ function GraficoQuesitos({
   );
 }
 
-function TarjetaPoemaEmocional({ eco = 0, transgresion = 0, katarsis = 0, titulo }) {
+function TarjetaPoemaEmocional({
+  eco = 0,
+  transgresion = 0,
+  katarsis = 0,
+  titulo,
+  size = 'md',
+}) {
   const valEco = clampScore(eco);
   const valTrans = clampScore(transgresion);
   const valKat = clampScore(katarsis);
@@ -328,11 +348,11 @@ function TarjetaPoemaEmocional({ eco = 0, transgresion = 0, katarsis = 0, titulo
   const { ref, visible } = useEnViewport(triggerKey);
 
   return (
-    <div className="p-6 transition-all duration-300 border border-white/30 relative overflow-hidden">
-      <div className="relative z-10 flex flex-col gap-4">
-        {titulo ? <h3 className="text-xl font-bold">{titulo}</h3> : null}
+    <div className="p-2 sm:p-4 md:p-6 transition-all duration-300 border border-white/30 relative overflow-hidden">
+      <div className="relative z-10 flex flex-col gap-2 sm:gap-4">
+        {titulo ? <h3 className="text-lg sm:text-xl font-bold">{titulo}</h3> : null}
 
-        <div className="grid md:grid-cols-2 md:container items-center gap-6">
+        <div className="grid md:grid-cols-2 md:container items-center gap-2 sm:gap-6">
           <div className="hidden md:block">
             <img src="/img/orpheo.svg" alt="" style={{ opacity: 0.1 }} />
           </div>
@@ -343,7 +363,7 @@ function TarjetaPoemaEmocional({ eco = 0, transgresion = 0, katarsis = 0, titulo
               transgresion={valTrans}
               katarsis={valKat}
               visible={visible}
-              size="md"
+              size={size}
             />
           </div>
         </div>
