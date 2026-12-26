@@ -272,7 +272,7 @@ export default async function PagePoem(props) {
 
   console.log('color en poema ',color)
   return (
-    <>
+    <article>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: schemaPoema }}
@@ -280,7 +280,7 @@ export default async function PagePoem(props) {
 
       <PoemChips temas={poema.poema?.temas_clave} />
       <header
-        className="flex flex-col items-center justify-center my-4 px-4 py-2 sticky top-0 z-50 bg-white"
+        className="flex flex-col items-center justify-center my-0 md:my-4 px-4 py-1 md:py-4 sticky top-0 z-50 bg-white"
         style={{ top: "var(--height-header)" }}
       >
         <div className="flex items-center gap-3 ">
@@ -327,6 +327,6 @@ export default async function PagePoem(props) {
       
 
       <ContentPoem poema={poema} relacionados={relacionados} esAutorDelPoema/>
-     </>
+     </article>
   );
 }

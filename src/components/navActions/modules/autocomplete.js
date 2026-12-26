@@ -15,7 +15,7 @@ import {
 } from "@mui/material";
 import useTermIcon from "@/components/setIcon";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 import {
   setQuery,
@@ -166,12 +166,15 @@ export default function CustomSearchDropdown() {
   } = useSelector((state) => state.search);
   const router = useRouter();
   const pathname = usePathname();
-
   const inputRef = useRef(null);
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const debounceRef = useRef(null);
   const isComposingRef = useRef(false);
+  const params = useParams();
+  const poemaId = Array.isArray(params?.poema) ? params.poema[0] : params?.poema;
+
+
 
   // Promesas separadas: búsquedas por palabra/tema vs. paginación por scroll
   const activeSearchPromiseRef = useRef(null);
@@ -261,6 +264,17 @@ export default function CustomSearchDropdown() {
     },
     [abortQuerySearch, dispatch, scrollToTop, startFetch]
   );
+
+    const prevPoemaIdRef = useRef(poemaId);
+
+useEffect(() => {
+  if (prevPoemaIdRef.current !== poemaId) {
+    prevPoemaIdRef.current = poemaId;
+    dispatch(setPreserveOpenOnNavigation(false));
+    closeDropdown();
+    inputRef.current?.blur();
+  }
+}, [poemaId, closeDropdown, dispatch]);
 
   // Al desmontar, aborta búsqueda por palabra/debounce (deja intacta paginación si está en vuelo)
   useEffect(() => {
