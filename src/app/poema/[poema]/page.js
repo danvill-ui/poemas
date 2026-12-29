@@ -6,6 +6,7 @@ import { obtenerColorEmocionalOrfeo } from "@/utils/poemColor";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth"; // ajusta a tu ruta real
 import CabeceraPoema from "./CabeceraPoema";
+import Image from "next/image";
 
 const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
 const API_BASE = (
@@ -254,8 +255,10 @@ export default async function PagePoem(props) {
     currentUserId != null &&
       poeta?.usuario_id != null &&
       Number(poeta.usuario_id) === Number(currentUserId)
-      || session?.user?.rol==='admin'
+  
   );
+
+    const esAdmin = Boolean( session?.user?.rol==='admin')
 
   const color = obtenerColorEmocionalOrfeo(
     poema?.poema.eco,
@@ -294,7 +297,7 @@ export default async function PagePoem(props) {
             
             {poema.poema.titulo}
           </h1>
-     <CabeceraPoema poema={poema} color={color} esAutorDelPoema={esAutorDelPoema} />
+     <CabeceraPoema poema={poema} color={color} puedeEditar={esAutorDelPoema || esAdmin} />
          
             
          
@@ -304,20 +307,22 @@ export default async function PagePoem(props) {
           href={`/poetas/${poeta.id}`}
           className="text-center text-underline poeta flex mx-auto"
         >
-          <img
+          <Image
             src={"/img/soplo.svg"}
             alt=""
+            width={20}
+            height={20}
             className={"me-2 mt-1"}
-            style={{ width: "20px", height: "20px", borderRadius: "100%" }}
+            style={{ borderRadius: "100%" }}
           />
           <b>{poeta.nombre}</b>
-          <img
+          <Image
             src={"/img/soplo.svg"}
+            width={20 }
+           height={20}
             alt=""
             className={"ms-2 mt-1"}
             style={{
-              width: "20px",
-              height: "20px",
               borderRadius: "100%",
               transform: "scaleX(-1)",
             }}
@@ -326,7 +331,7 @@ export default async function PagePoem(props) {
       </header>
       
 
-      <ContentPoem poema={poema} relacionados={relacionados} esAutorDelPoema/>
+      <ContentPoem poema={poema} relacionados={relacionados} puedeEditar={esAutorDelPoema || esAdmin} usuario={session?.user}/>
      </>
   );
 }

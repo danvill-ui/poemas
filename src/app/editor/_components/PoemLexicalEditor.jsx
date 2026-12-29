@@ -372,8 +372,11 @@ export default function PoemLexicalEditor(props) {
   // Solo se salta el sistema de versiones cuando es admin y el poema NO es suyo.
   const useAdminDirectEdit = isAdmin && !isOwnPoem;
 
-  const commits = workspace.commits || workspace.versions || [];
-  const [selectedCommitId, setSelectedCommitId] = useState(commits[0]?.id ?? '');
+const commits = useMemo(
+    () => workspace.commits || workspace.versions || [],
+    [workspace.commits, workspace.versions]
+  );
+  const [selectedCommitId, setSelectedCommitId] = useState(() => commits[0]?.id ?? '');
 
   const selectedVersion = useMemo(() => {
     if (!commits.length) return null;

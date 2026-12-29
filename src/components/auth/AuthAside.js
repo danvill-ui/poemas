@@ -4,6 +4,7 @@ import { useSession } from "next-auth/react";
 import { Drawer, useMediaQuery, useTheme } from "@mui/material";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 const FALLBACK_API_URL = "https://apipoemas.onrender.com";
 
@@ -23,10 +24,7 @@ function normalizeApiUrl(raw) {
 
 function getApiUrl() {
   const raw =
-    process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
-    process.env.NEXT_PUBLIC_POEMAS_API_URL ||
-    FALLBACK_API_URL;
-  return normalizeApiUrl(raw);
+    process.env.NEXT_PUBLIC_ORFEOAPI_URL 
 }
 
 const DRAWER_WIDTH = 288; // w-72
@@ -242,7 +240,9 @@ export default function AuthAside() {
         <div className="flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {imagenAutor ? (
-              <img
+              <Image
+              width={50}
+              height={50}
                 src={imagenAutor}
                 alt={nombreAutor}
                 onError={() => setImgError(true)}

@@ -3,6 +3,7 @@ import { CircularProgress } from "@mui/material";
 import Link from 'next/link';
 import obtenerColorEmocionalPersonalizado from '@/components/functions/poemColor';
 import Tooltip from "@mui/material/Tooltip";
+import Image from 'next/image';
 
 export default function AutoresPorLetra() {
   const [letraSeleccionada, setLetraSeleccionada] = useState('A');
@@ -131,7 +132,9 @@ export default function AutoresPorLetra() {
                 </Tooltip>
 
                 {autor.imagen_url && (
-                  <img 
+                  <Image
+                  width={50}
+                  height={50}
                     src={autor.imagen_url} 
                     alt={autor.nombre} 
                     className="w-16 h-16 rounded-full object-cover border border-gold mt-2" 

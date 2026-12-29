@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { signIn, useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-
+import Image
+ from 'next/image';
 const API_URL = process.env.NEXT_PUBLIC_ORFEOAPI_URL || 'http://localhost:4000';
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MB
 
@@ -95,56 +96,64 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
 
   useEffect(() => {
     if (!userId) {
-      setIsLoadingAutor(false);
       return;
     }
 
+    const controller = new AbortController();
     let cancelled = false;
 
     async function loadAutorProfile() {
       setIsLoadingAutor(true);
       setErrorMsg('');
+
       try {
         const res = await fetch(
           `${API_URL}/users/me/autor?usuarioId=${encodeURIComponent(userId)}`,
           {
             method: 'GET',
             credentials: 'include',
+            signal: controller.signal,
           }
         );
+
+        if (controller.signal.aborted || cancelled) return;
+
         if (res.status === 404) {
-          if (!cancelled) {
-            setHasAutorRecord(false);
-            setSavedAutorData(null);
-            setForm(mapAutorToForm(null, fallbackUserName));
-          }
+          setHasAutorRecord(false);
+          setSavedAutorData(null);
+          setForm(mapAutorToForm(null, fallbackUserName));
           return;
         }
+
         if (!res.ok) {
           throw new Error('No se pudo cargar el perfil de autor');
         }
+
         const data = await res.json();
+        if (controller.signal.aborted || cancelled) return;
+
         const autorData = data.autor ?? data;
-        if (!cancelled) {
-          setHasAutorRecord(Boolean(autorData?.id || autorData?.usuario_id));
-          setSavedAutorData(autorData || null);
-          setForm(mapAutorToForm(autorData, fallbackUserName));
-        }
+        setHasAutorRecord(Boolean(autorData?.id || autorData?.usuario_id));
+        setSavedAutorData(autorData || null);
+        setForm(mapAutorToForm(autorData, fallbackUserName));
       } catch (err) {
-        console.error('Error cargando autor:', err);
-        if (!cancelled) {
-          setErrorMsg('No se pudieron cargar los datos del autor.');
+        if (err?.name === 'AbortError' || controller.signal.aborted || cancelled) {
+          return;
         }
+        console.error('Error cargando autor:', err);
+        setErrorMsg('No se pudieron cargar los datos del autor.');
       } finally {
-        if (!cancelled) {
+        if (!controller.signal.aborted && !cancelled) {
           setIsLoadingAutor(false);
         }
       }
     }
 
-    loadAutorProfile();
+    void loadAutorProfile();
+
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [userId, fallbackUserName]);
 
@@ -319,15 +328,18 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
     savedAutorData?.biografia_completa ||
     '';
   const isBusy = isSaving || isUploadingAvatar;
+  const showAutorLoader = Boolean(userId) && isLoadingAutor;
 
   return (
     <div className="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           {displayAvatarUrl ? (
-            <img
+            <Image
               src={displayAvatarUrl}
               alt={form.nombre || user?.name || 'Avatar de autor'}
+              width={60}
+              height={60}
               className="w-12 h-12 rounded-full object-cover border border-slate-200 bg-slate-100"
             />
           ) : (
@@ -359,11 +371,10 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
         </button>
       </div>
 
-      {isLoadingAutor ? (
+      {showAutorLoader ? (
         <p className="text-sm text-slate-500 py-4">Cargando ficha de autor...</p>
       ) : (
         <>
-          {/* Resumen visible de la ficha y biografía */}
           <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -433,8 +444,10 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
 
               <div className="flex items-center gap-4">
                 {displayAvatarUrl ? (
-                  <img
+                  <Image
                     src={displayAvatarUrl}
+                    width={60}
+                     height={60}
                     alt="Vista previa del avatar"
                     className="w-16 h-16 rounded-full object-cover border border-slate-200 bg-white shrink-0"
                   />
@@ -612,7 +625,7 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
 
 function AuthLoginRegisterForm({ redirectTo = null }) {
   const router = useRouter();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login');
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -624,62 +637,62 @@ function AuthLoginRegisterForm({ redirectTo = null }) {
     setErrorMsg('');
   };
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  if (isSubmitting) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
 
-  setErrorMsg('');
-  setIsSubmitting(true);
+    setErrorMsg('');
+    setIsSubmitting(true);
 
-  const cleanEmail = email.trim().toLowerCase();
-  const cleanNombre = nombre.trim() || cleanEmail.split('@')[0];
-  const targetUrl = redirectTo || '/';
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanNombre = nombre.trim() || cleanEmail.split('@')[0];
+    const targetUrl = redirectTo || '/';
 
-  try {
-    if (mode === 'register') {
-      const res = await fetch(`${API_URL}/users/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre: cleanNombre,
-          email: cleanEmail,
-          password,
-        }),
+    try {
+      if (mode === 'register') {
+        const res = await fetch(`${API_URL}/users/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: cleanNombre,
+            email: cleanEmail,
+            password,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMsg(data.error || 'No se pudo completar el registro.');
+          return;
+        }
+      }
+
+      const loginResult = await signIn('credentials', {
+        email: cleanEmail,
+        username: cleanEmail,
+        password,
+        redirect: false,
+        callbackUrl: targetUrl,
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(data.error || 'No se pudo completar el registro.');
+      if (!loginResult || loginResult.error) {
+        setErrorMsg(
+          mode === 'register'
+            ? 'La cuenta se creó, pero no se pudo iniciar sesión automáticamente. Revisa tu provider credentials.'
+            : 'Correo o contraseña incorrectos.'
+        );
         return;
       }
+
+      router.replace(targetUrl);
+      router.refresh();
+    } catch (err) {
+      console.error('Error en autenticación:', err);
+      setErrorMsg('Error de conexión con el servidor.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const loginResult = await signIn('credentials', {
-      email: cleanEmail,      // revisa si tu authorize usa email o username
-      username: cleanEmail,   // déjalo solo si tu provider lo lee
-      password,
-      redirect: false,
-      callbackUrl: targetUrl,
-    });
-
-    if (!loginResult || loginResult.error) {
-      setErrorMsg(
-        mode === 'register'
-          ? 'La cuenta se creó, pero no se pudo iniciar sesión automáticamente. Revisa tu provider credentials.'
-          : 'Correo o contraseña incorrectos.'
-      );
-      return;
-    }
-
-    router.replace(targetUrl);
-    router.refresh();
-  } catch (err) {
-    console.error('Error en autenticación:', err);
-    setErrorMsg('Error de conexión con el servidor.');
-  } finally {
-    setIsSubmitting(false);
-  }
-};
+  };
 
   const handleGoogleLogin = async () => {
     if (isSubmitting) return;
@@ -694,7 +707,7 @@ const handleSubmit = async (e) => {
 
   return (
     <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-      <img src="/img/orpheo.svg" alt="Logo" className="mx-auto h-16 w-16 py-2" />
+      <Image  width={60} height={60} src="/img/orpheo.svg" alt="Logo" className="mx-auto h-16 w-16 py-2" />
       <div className="flex gap-2 mb-6 bg-slate-100 p-1 rounded-lg">
         <button
           type="button"

@@ -9,6 +9,7 @@ import Link from "next/link";
 import NavActions from '@/components/navActions/NavActions';
 import AuthAside from '@/components/auth/AuthAside'
 import AuthSync from '@/app/AuthSync';
+import Image from 'next/image';
 
 // Definimos el tema fuera del componente para evitar recrearlo en cada render
 const theme = createTheme({
@@ -40,7 +41,7 @@ return  <body className={`flex flex-col h-full bg-white p-0 bg-black ${open ? 'o
             <div className="w-full md:container md:mx-auto flex items-center ps-3">
               <Link href={'/'}>
                 <h1 className="flex-grow-0 font-serif uppercase text-xl text-onyx text-center fw-bold tracking-wider">
-                  <img src={'/img/logo.svg'} style={{height:50}} alt="Logo" />
+                  <Image src={'/img/logo.svg'} width={150} height={50} alt="Logo" />
                 </h1>
               </Link>
               <NavActions />
@@ -68,7 +69,7 @@ export default function LayoutClient({ children }) {
       <Provider store={store}>
         <ThemeProvider theme={theme}>
           <AuthSync />
-          <InsideLayout children={children} />
+          <InsideLayout>{children}</InsideLayout>
         </ThemeProvider>
       </Provider>
     </SessionProvider>

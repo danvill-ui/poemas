@@ -53,21 +53,21 @@ function obtenerColorEmocionalOrfeo(eco = 0, transgresion = 0, katarsis = 0) {
 
 function useEnViewport(triggerKey) {
   const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
+  const [visibleState, setVisibleState] = useState({ key: '', value: false });
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-
-    setVisible(false);
 
     let active = true;
     let rafId = 0;
 
     const activar = () => {
       if (!active) return;
-      rafId = requestAnimationFrame(() => {
-        if (active) setVisible(true);
+      rafId = window.requestAnimationFrame(() => {
+        if (active) {
+          setVisibleState({ key: triggerKey, value: true });
+        }
       });
     };
 
@@ -103,20 +103,21 @@ function useEnViewport(triggerKey) {
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
 
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       if (comprobarRect() && observer) observer.disconnect();
     }, 60);
 
     return () => {
       active = false;
-      clearTimeout(timer);
-      cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
       if (observer) observer.disconnect();
     };
   }, [triggerKey]);
 
+  const visible = visibleState.key === triggerKey && visibleState.value;
   return { ref, visible };
 }
 
@@ -147,7 +148,7 @@ function GraficoQuesitos({
   katarsis = 0,
   visible: visibleProp,
   mostrarLeyenda = true,
-  size = 'md', // 'xs' | 'sm' | 'md' | 'lg' | número en px
+  size = 'md',
   className = '',
 }) {
   const valEco = clampScore(eco);
@@ -204,7 +205,6 @@ function GraficoQuesitos({
           const sweep = proporcion * 360;
           acumulado += sweep;
 
-          // Combina proporción relativa del tema con leve modulación por intensidad real (0-100)
           const factorRadio = Math.min(
             1,
             Math.max(0, proporcion * (0.65 + 0.35 * intensidad))
@@ -333,38 +333,241 @@ function GraficoQuesitos({
   );
 }
 
+function BarraPuntuacion({ label, value, colorHex, disabled, onChange }) {
+  const val = Math.round(clampScore(value));
+  return (
+    <label className="block space-y-1">
+      <div className="flex items-center justify-between text-xs font-medium">
+        <span className="flex items-center gap-1.5">
+          <i
+            className={`icon-${label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}`}
+            style={{ color: colorHex }}
+          />
+          {label}
+        </span>
+        <span className="font-bold tabular-nums">{val} / 100</span>
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={val}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ accentColor: colorHex }}
+        className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+      />
+    </label>
+  );
+}
+
 function TarjetaPoemaEmocional({
+  poemaId,
   eco = 0,
   transgresion = 0,
   katarsis = 0,
   titulo,
   size = 'md',
+  puedeEditar = true,
+  usuario = null, // { id, email }
+  versionId = null,
+  apiBaseUrl = process.env.NEXT_PUBLIC_ORFEOAPI_URL,
+  onSaved,
 }) {
-  const valEco = clampScore(eco);
-  const valTrans = clampScore(transgresion);
-  const valKat = clampScore(katarsis);
+  const baseEco = Math.round(clampScore(eco));
+  const baseTrans = Math.round(clampScore(transgresion));
+  const baseKat = Math.round(clampScore(katarsis));
 
-  const triggerKey = `${titulo ?? ''}|${valEco}|${valTrans}|${valKat}`;
+  const [editando, setEditando] = useState(false);
+  const [draft, setDraft] = useState({
+    eco: baseEco,
+    transgresion: baseTrans,
+    katarsis: baseKat,
+    comentario: '',
+  });
+  const [guardando, setGuardando] = useState(false);
+  const [estadoMsg, setEstadoMsg] = useState(null); // { tipo: 'ok' | 'error', texto: string }
+
+  const mostrarEco = editando ? draft.eco : baseEco;
+  const mostrarTrans = editando ? draft.transgresion : baseTrans;
+  const mostrarKat = editando ? draft.katarsis : baseKat;
+
+  const triggerKey = `${titulo ?? ''}|${mostrarEco}|${mostrarTrans}|${mostrarKat}`;
   const { ref, visible } = useEnViewport(triggerKey);
+
+  const hayCambios =
+    draft.eco !== baseEco ||
+    draft.transgresion !== baseTrans ||
+    draft.katarsis !== baseKat;
+
+  const handleAbrirEdicion = () => {
+    setEstadoMsg(null);
+    setDraft({
+      eco: baseEco,
+      transgresion: baseTrans,
+      katarsis: baseKat,
+      comentario: '',
+    });
+    setEditando(true);
+  };
+
+  const handleCancelar = () => {
+    setDraft({
+      eco: baseEco,
+      transgresion: baseTrans,
+      katarsis: baseKat,
+      comentario: '',
+    });
+    setEstadoMsg(null);
+    setEditando(false);
+  };
+
+  const handleGuardar = async () => {
+    if (!poemaId || (!usuario?.id && !usuario?.email)) {
+      setEstadoMsg({ tipo: 'error', texto: 'Falta el poema o la sesión del usuario.' });
+      return;
+    }
+
+    const base = String(apiBaseUrl || '').trim().replace(/\/+$/, '');
+    if (!base) {
+      setEstadoMsg({ tipo: 'error', texto: 'No está configurada la URL de la API.' });
+      return;
+    }
+
+    setGuardando(true);
+    setEstadoMsg(null);
+
+    try {
+      const res = await fetch(`${base}/poema/${poemaId}/puntuacion-manual`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          userId: usuario?.id ?? null,
+          email: usuario?.email ?? null,
+          versionId,
+          eco: Math.round(clampScore(draft.eco)),
+          transgresion: Math.round(clampScore(draft.transgresion)),
+          katarsis: Math.round(clampScore(draft.katarsis)),
+          comentario: draft.comentario.trim() || null,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'No se pudo guardar la puntuación.');
+      }
+
+      setEditando(false);
+      setDraft((prev) => ({ ...prev, comentario: '' }));
+      setEstadoMsg({ tipo: 'ok', texto: 'Puntuación guardada y acoplada al poema.' });
+
+      if (typeof onSaved === 'function') {
+        onSaved(data);
+      }
+    } catch (err) {
+      setEstadoMsg({ tipo: 'error', texto: err.message || 'Error al guardar.' });
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   return (
     <div className="p-2 sm:p-4 md:p-6 transition-all duration-300 border border-white/30 relative overflow-hidden">
       <div className="relative z-10 flex flex-col gap-2 sm:gap-4">
-        {titulo ? <h3 className="text-lg sm:text-xl font-bold">{titulo}</h3> : null}
+        <div className="flex items-center justify-between gap-2">
+          {titulo ? <h3 className="text-lg sm:text-xl font-bold">{titulo}</h3> : <span />}
+        </div>
 
         <div className="grid md:grid-cols-2 md:container items-center gap-2 sm:gap-6">
           <div className="hidden md:block">
-            <img src="/img/orpheo.svg" alt="" style={{ opacity: 0.1 }} />
+            <img src="/img/orpheo.svg" alt="" style={{ opacity: 0.3 }} />
           </div>
 
-          <div ref={ref} className="my-auto">
+          <div ref={ref} className="my-auto space-y-4">
             <GraficoQuesitos
-              eco={valEco}
-              transgresion={valTrans}
-              katarsis={valKat}
-              visible={visible}
+              eco={mostrarEco}
+              transgresion={mostrarTrans}
+              katarsis={mostrarKat}
+              visible={editando ? true : visible}
               size={size}
             />
+
+            {puedeEditar && poemaId ? (
+              <button
+                type="button"
+                onClick={editando ? handleCancelar : handleAbrirEdicion}
+                className="text-xs px-2.5 py-1 rounded border border-current/30 hover:opacity-80 cursor-pointer"
+              >
+                {editando ? 'Cerrar ajuste' : 'Ajustar puntuación'}
+              </button>
+            ) : null}
+
+            {puedeEditar && editando ? (
+              <div className="space-y-3 p-3 rounded border border-current/15 bg-black/5">
+                <BarraPuntuacion
+                  label="Eco"
+                  value={draft.eco}
+                  colorHex="#1C91FF"
+                  disabled={guardando}
+                  onChange={(v) => setDraft((d) => ({ ...d, eco: v }))}
+                />
+                <BarraPuntuacion
+                  label="Transgresión"
+                  value={draft.transgresion}
+                  colorHex="#E11D48"
+                  disabled={guardando}
+                  onChange={(v) => setDraft((d) => ({ ...d, transgresion: v }))}
+                />
+                <BarraPuntuacion
+                  label="Katarsis"
+                  value={draft.katarsis}
+                  colorHex="#FABE12"
+                  disabled={guardando}
+                  onChange={(v) => setDraft((d) => ({ ...d, katarsis: v }))}
+                />
+
+                <input
+                  type="text"
+                  value={draft.comentario}
+                  disabled={guardando}
+                  onChange={(e) => setDraft((d) => ({ ...d, comentario: e.target.value }))}
+                  placeholder="Motivo o nota para Orfeo (opcional)"
+                  maxLength={300}
+                  className="w-full text-xs px-2.5 py-1.5 rounded border border-current/20 bg-transparent"
+                />
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCancelar}
+                    disabled={guardando}
+                    className="text-xs px-3 py-1.5 rounded border border-current/20 disabled:opacity-50 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGuardar}
+                    disabled={guardando || !hayCambios}
+                    className="text-xs font-semibold px-3 py-1.5 rounded bg-black text-white disabled:opacity-40 cursor-pointer"
+                  >
+                    {guardando ? 'Guardando...' : 'Guardar puntuación'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {estadoMsg ? (
+              <p
+                className={`text-xs ${
+                  estadoMsg.tipo === 'error' ? 'text-red-600' : 'text-emerald-700'
+                }`}
+              >
+                {estadoMsg.texto}
+              </p>
+            ) : null}
           </div>
         </div>
       </div>

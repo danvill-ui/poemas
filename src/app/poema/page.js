@@ -1,76 +1,38 @@
-'use client'
+import { Box, Typography } from '@mui/material';
 
-import { useState } from "react";
-import { Box, TextField, Button } from "@mui/material";
-import postPoema from "../data/poema";
-import EditorPoema from "@/components/editorPoema/editorPoema";
+export default function PoemaVista({ titulo, autor, texto, estrofas }) {
+  const tieneEstrofas = Array.isArray(estrofas) && estrofas.length > 0;
 
-// Importaciones de Lexical
-import { LexicalComposer } from '@lexical/react/LexicalComposer';
-import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
-import { ContentEditable } from '@lexical/react/LexicalContentEditable';
-import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
-import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
-import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
+  return (
+    <Box
+      component="article"
+      className="poema mx-2 my-auto p-6 bg-white rounded-lg shadow-sm border"
+    >
+      {titulo ? (
+        <Typography component="h1" variant="h5" className="font-serif font-bold mb-1">
+          {titulo}
+        </Typography>
+      ) : null}
 
-const theme = {
-  paragraph: 'mb-2',
-};
+      {autor ? (
+        <Typography variant="subtitle2" className="text-gray-500 mb-4">
+          {autor}
+        </Typography>
+      ) : null}
 
-function onError(error) {
-  console.error(error);
-}
-
-export default function PoemaForm() {
-    const [titulo, setTitulo] = useState("");
-    // Guardaremos el estado del editor como un objeto JSON serializado
-    const [editorStateJSON, setEditorStateJSON] = useState("");
-
-    // Función que captura los cambios en Lexical
-    const handleEditorChange = (editorState) => {
-        editorState.read(() => {
-            const jsonString = JSON.stringify(editorState.toJSON());
-            setEditorStateJSON(jsonString);
-        });
-    };
-
-    const enviarPoema = async (event) => {
-        event.preventDefault(); // Evita la recarga de la página
-        debugger
-        
-        // Enviamos el título y el JSON estructurado del poema de Lexical
-        const result = await postPoema({ 
-            titulo: titulo, 
-            texto: editorStateJSON // O puedes enviarlo como objeto si tu backend lo prefiere
-        });
-        
-        return result;
-    };
-
-  
-
-    return (
-        <Box
-            component="form"
-            onSubmit={enviarPoema}
-            className="poema flex flex-col text-center text-base border mx-2 my-auto space-y-4 p-4 bg-white rounded-lg shadow-sm"
-        >
-            <TextField 
-                type="text" 
-                placeholder="Título del poema" 
-                className="mb-4"
-                value={titulo} 
-                onChange={(e) => setTitulo(e.target.value)} 
-                required 
-            />
-
-            {/* Contenedor del Editor Lexical */}
-            <EditorPoema/>
-            
-
-            <Button type="submit" variant="contained" color="primary">
-                Guardar Poema
-            </Button>
-        </Box>
-    );
+      {tieneEstrofas ? (
+        <div className="space-y-4 font-serif leading-relaxed">
+          {estrofas.map((estrofa, i) => (
+            <p key={estrofa.id ?? i} className="whitespace-pre-line">
+              {typeof estrofa === 'string' ? estrofa : estrofa.contenido}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <p className="whitespace-pre-line font-serif leading-relaxed">
+          {texto || ''}
+        </p>
+      )}
+    </Box>
+  );
 }

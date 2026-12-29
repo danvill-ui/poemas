@@ -4,7 +4,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
 
-export default function CabeceraPoema({ poema, color, esAutorDelPoema }) {
+export default function CabeceraPoema({ poema, color, puedeEditar }) {
   const [openMenu, setOpenMenu] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
@@ -123,7 +123,7 @@ export default function CabeceraPoema({ poema, color, esAutorDelPoema }) {
             ))}
           </div>
         )}
-         {esAutorDelPoema && (
+         {puedeEditar && (
             <Link
               href={`/editor/${poema.poema.id}`}
               className="text-center text-underline poeta flex mx-auto"

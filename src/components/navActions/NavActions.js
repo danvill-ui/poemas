@@ -14,6 +14,7 @@ import {
 } from "@/lib/store/searchSlice";
 import { useSession } from "next-auth/react"
 import AuthForm from "@/app/login/AuthForm";
+import Image from "next/image";
 
 export default function NavActions() {
   const dispatch = useDispatch();
@@ -79,7 +80,7 @@ export default function NavActions() {
                 : "!border-transparent !text-gold !bg-marble"
             }`}
           >
-            <img src="/img/icons/soplo.svg" className="w-8 sm:w-[50px] h-auto" alt="Soplo" />
+            <Image width={50} height={50} src="/img/icons/soplo.svg" className="w-8 sm:w-[50px] h-auto" alt="Soplo" />
           </Button>
         </Tooltip>
 
@@ -93,7 +94,7 @@ export default function NavActions() {
                 : "!border-transparent !text-gold !bg-marble"
             }`}
           >
-            <img src="/img/icons/lira.svg" className="w-8 sm:w-[50px] h-auto" alt="Lira" />
+            <Image width={50} height={50} src="/img/icons/lira.svg" className="w-8 sm:w-[50px] h-auto" alt="Lira" />
           </Button>
         </Tooltip>
            <Button onClick={() => handleClick("list")} className={`min-w-0 p-1.5 sm:p-2 border-2 transition-all duration-300 ${
@@ -101,7 +102,7 @@ export default function NavActions() {
               ? "!border-onyx !text-onyx !bg-white" 
               : "!border-transparent !text-gold !bg-marble"
             }`}>
-             <img src={`${session ? '/img/icons/puerta_abierta.svg' : '/img/icons/puerta_cerrada.svg'}`} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
+             <Image src={`${session ? '/img/icons/puerta_abierta.svg' : '/img/icons/puerta_cerrada.svg'}`} width={50} height={50} className="w-8 sm:w-[50px] h-auto" alt="Lira" />
           </Button>
       </nav>
 
