@@ -26,7 +26,7 @@ export default function PresentacionOrfeo(){
     const temas=['muerte','naturaleza','amor','duelo','vida','tiempo','memoria']
 
 
-    return <div><Image alt={'orfeo'} width={500} height={500} src={'/img/orpheo.svg'} className={'fixed top-0 left-0 w-full h-full object-cover md:hidden opacity-[0.3] z-1'} />
+    return <div><Image alt={'orfeo'} width={500} height={500} src={'/img/orpheo.svg'} className={'fixed top-0 left-0 w-full h-full object-cover md:hidden opacity-[0.1] z-1'} />
     
     
     <section className={'relative flex align-center justify-center py-5 bg-marble shadow-[inset_0_-10px_10px_-10px_rgba(0,0,0,0.3)]'} style={{minHeight:'30vh'}}>
