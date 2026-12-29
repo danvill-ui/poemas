@@ -4,7 +4,7 @@ const API_URL = (process.env.ORFEOAPI || "http://localhost:4000").replace(/\/+$/
 async function fetchList(path, revalidateSeconds) {
   const res = await fetch(`${API_URL}${path}`, {
     next: { revalidate: revalidateSeconds },
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!res.ok) {
@@ -40,16 +40,18 @@ export default async function sitemap() {
     },
   ];
 
-  try {
-    const [poemas, poetas] = await Promise.all([
-      fetchList("/sitemap/poemas", 3600),
-      fetchList("/sitemap/poetas", 86400),
-    ]);
+  const [poemasResult, poetasResult] = await Promise.allSettled([
+    fetchList("/sitemap/poemas", 3600),
+    fetchList("/sitemap/poetas", 86400),
+  ]);
 
-    const poemasEntries = poemas
+  let poemasEntries = [];
+  if (poemasResult.status === "fulfilled") {
+    poemasEntries = poemasResult.value
       .filter((p) => p?.id != null)
       .map((p) => {
-        const lastModified = parseValidDate(p.fecha_creacion);
+        const lastModified =
+          parseValidDate(p.fecha_actualizacion) ?? parseValidDate(p.fecha_creacion);
         return {
           url: `${SITE_URL}/poema/${p.id}`,
           ...(lastModified && { lastModified }),
@@ -57,18 +59,26 @@ export default async function sitemap() {
           priority: 0.8,
         };
       });
-
-    const poetasEntries = poetas
-      .filter((a) => a?.id != null)
-      .map((a) => ({
-        url: `${SITE_URL}/poetas/${a.id}`,
-        changeFrequency: "monthly",
-        priority: 0.7,
-      }));
-
-    return [...staticRoutes, ...poemasEntries, ...poetasEntries];
-  } catch (error) {
-    console.error("Error generando sitemap:", error);
-    return staticRoutes;
+  } else {
+    console.error("Error cargando poemas para sitemap:", poemasResult.reason);
   }
+
+  let poetasEntries = [];
+  if (poetasResult.status === "fulfilled") {
+    poetasEntries = poetasResult.value
+      .filter((a) => a?.id != null)
+      .map((a) => {
+        const lastModified = parseValidDate(a.fecha_actualizacion);
+        return {
+          url: `${SITE_URL}/poetas/${a.id}`,
+          ...(lastModified && { lastModified }),
+          changeFrequency: "monthly",
+          priority: 0.7,
+        };
+      });
+  } else {
+    console.error("Error cargando poetas para sitemap:", poetasResult.reason);
+  }
+
+  return [...staticRoutes, ...poemasEntries, ...poetasEntries];
 }
