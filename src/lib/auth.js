@@ -2,7 +2,7 @@ import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 
 function getBackendUrl() {
-  return NEXT_PUBLIC_ORFEOAPI_URL
+  return process.env.NEXT_PUBLIC_ORFEOAPI_URL
 }
 
 function normalizeRol(rol) {
