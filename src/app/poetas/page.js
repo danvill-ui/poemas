@@ -1,7 +1,7 @@
 
-import { TextField } from "@mui/material"
 import { getPoetas } from "../data/poetas";
 import Link from "next/link"
+import Image from "next/image";
 
 
 export default async function PoetasPage() {
@@ -26,7 +26,9 @@ export default async function PoetasPage() {
           <li key={el.id} className={'my-2'}>
             <Link href={`poetas/${el.id}`} className={'flex items-center'}>
               {/* Imagen con fallback si no hay URL */}
-              <img 
+              <Image
+              width={30}
+              height={30}
                 src={el.imagen_url || '/placeholder-autor.png'} 
                 className={'me-2'} 
                 style={{borderRadius:'100%', width:'30px', height:'30px', objectFit: 'cover'}}

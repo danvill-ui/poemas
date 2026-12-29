@@ -1,6 +1,39 @@
 // components/WordInfoModal.jsx
 import React, { useEffect, useState } from 'react';
 
+function findVerbForm(conjugations, target) {
+  if (!conjugations || typeof conjugations !== 'object' || !target) return null;
+
+  for (const modo of Object.keys(conjugations)) {
+    const tiempos = conjugations[modo];
+    if (!tiempos || typeof tiempos !== 'object') continue;
+
+    if (modo === 'non_personal') {
+      for (const forma of Object.keys(tiempos)) {
+        const val = tiempos[forma];
+        if (typeof val === 'string' && val.toLowerCase().includes(target)) {
+          return { modo, tiempo: forma, persona: null };
+        }
+      }
+      continue;
+    }
+
+    for (const tiempo of Object.keys(tiempos)) {
+      const personas = tiempos[tiempo];
+      if (!personas || typeof personas !== 'object') continue;
+
+      for (const persona of Object.keys(personas)) {
+        const val = personas[persona];
+        if (typeof val === 'string' && val.toLowerCase().includes(target)) {
+          return { modo, tiempo, persona };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 function extractRaeDetails(rae, rawWord) {
   const meanings =
     (Array.isArray(rae?.data?.meanings) && rae.data.meanings) ||
@@ -40,41 +73,8 @@ function extractRaeDetails(rae, rawWord) {
     }
   }
 
-
-
-  // Buscar persona verbal si hay conjugaciones
-  let personaVerbal = null;
   const target = String(rawWord || '').toLowerCase();
-  const conjugations = meanings[0]?.conjugations;
-
-  if (conjugations && typeof conjugations === 'object' && target) {
-    outer: for (const modo in conjugations) {
-      const tiempos = conjugations[modo];
-      if (!tiempos || typeof tiempos !== 'object') continue;
-
-      if (modo === 'non_personal') {
-        for (const forma in tiempos) {
-          const val = tiempos[forma];
-          if (typeof val === 'string' && val.toLowerCase().includes(target)) {
-            personaVerbal = { modo, tiempo: forma, persona: null };
-            break outer;
-          }
-        }
-      } else {
-        for (const tiempo in tiempos) {
-          const personas = tiempos[tiempo];
-          if (!personas || typeof personas !== 'object') continue;
-          for (const persona in personas) {
-            const val = personas[persona];
-            if (typeof val === 'string' && val.toLowerCase().includes(target)) {
-              personaVerbal = { modo, tiempo, persona };
-              break outer;
-            }
-          }
-        }
-      }
-    }
-  }
+  const personaVerbal = findVerbForm(meanings[0]?.conjugations, target);
 
   return {
     sinonimos: Array.from(sinonimosSet),
@@ -89,10 +89,6 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
   const [activeTab, setActiveTab] = useState('sinonimos');
 
   useEffect(() => {
-    if (isOpen) setActiveTab('sinonimos');
-  }, [isOpen, palabra]);
-
-  useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -101,24 +97,23 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-    useEffect(() => {
-  if (!isOpen || typeof document === 'undefined') return;
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
 
-  const active = document.activeElement;
-  if (active && typeof active.blur === 'function') {
-    active.blur();
-  }
-
-  // Segundo intento tras un frame para iOS Safari / Lexical
-  const rafId = requestAnimationFrame(() => {
-    const current = document.activeElement;
-    if (current && current !== document.body && typeof current.blur === 'function') {
-      current.blur();
+    const active = document.activeElement;
+    if (active && typeof active.blur === 'function') {
+      active.blur();
     }
-  });
 
-  return () => cancelAnimationFrame(rafId);
-}, [isOpen]);
+    const rafId = requestAnimationFrame(() => {
+      const current = document.activeElement;
+      if (current && current !== document.body && typeof current.blur === 'function') {
+        current.blur();
+      }
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -178,7 +173,7 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
                 (details.acepciones.length > 0 ? (
                   <ol style={styles.list}>
                     {details.acepciones.map((a, idx) => (
-                      <li key={idx} style={styles.listItem}>
+                      <li key={`${a.numero}-${idx}`} style={styles.listItem}>
                         {(a.categoria || a.uso) && (
                           <span style={styles.meta}>
                             {[a.categoria, a.uso].filter(Boolean).join(' · ')}{' '}
@@ -195,8 +190,8 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
               {activeTab === 'sinonimos' &&
                 (details.sinonimos.length > 0 ? (
                   <div style={styles.chips}>
-                    {details.sinonimos.map((s) => (
-                      <span key={s} style={styles.chip}>{s}</span>
+                    {details.sinonimos.map((s, idx) => (
+                      <span key={`${s}-${idx}`} style={styles.chip}>{s}</span>
                     ))}
                   </div>
                 ) : (
@@ -206,8 +201,8 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
               {activeTab === 'antonimos' &&
                 (details.antonimos.length > 0 ? (
                   <div style={styles.chips}>
-                    {details.antonimos.map((a) => (
-                      <span key={a} style={styles.chip}>{a}</span>
+                    {details.antonimos.map((a, idx) => (
+                      <span key={`${a}-${idx}`} style={styles.chip}>{a}</span>
                     ))}
                   </div>
                 ) : (
@@ -250,105 +245,3 @@ export default function WordInfoModal({ isOpen, onClose, palabra, rae, source, l
     </div>
   );
 }
-
-const styles = {
-  backdrop: {
-  position: 'fixed',
-  inset: 0,
-  width: '100vw',
-  height: '100dvh',
-  backgroundColor: 'rgba(15, 23, 42, 0.55)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 1000,
-  padding: 16,
-  overscrollBehavior: 'contain',
-},
-  modal: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    width: '100%',
-    maxWidth: 640,
-    maxHeight: '85vh',
-    display: 'flex',
-    flexDirection: 'column',
-    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)',
-    overflow: 'hidden',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: '16px 20px',
-    borderBottom: '1px solid #e2e8f0',
-  },
-  title: { margin: 0, fontSize: 20, fontWeight: 700, color: '#0f172a' },
-  badge: {
-    display: 'inline-block',
-    marginTop: 4,
-    fontSize: 12,
-    color: '#0369a1',
-    backgroundColor: '#e0f2fe',
-    padding: '2px 8px',
-    borderRadius: 999,
-  },
-  closeBtn: {
-    border: 'none',
-    background: 'transparent',
-    fontSize: 26,
-    lineHeight: 1,
-    cursor: 'pointer',
-    color: '#64748b',
-  },
-  tabBar: {
-    display: 'flex',
-    gap: 4,
-    padding: '8px 16px 0',
-    borderBottom: '1px solid #e2e8f0',
-    overflowX: 'auto',
-  },
-  tab: {
-    border: 'none',
-    borderBottom: '2px solid transparent',
-    background: 'transparent',
-    padding: '8px 12px',
-    cursor: 'pointer',
-    fontSize: 14,
-    color: '#475569',
-    whiteSpace: 'nowrap',
-  },
-  tabActive: {
-    color: '#0f172a',
-    fontWeight: 600,
-    borderBottomColor: '#0284c7',
-  },
-  body: {
-    padding: 20,
-    overflowY: 'auto',
-    color: '#1e293b',
-    fontSize: 15,
-    lineHeight: 1.5,
-    maxHeight: 'calc(85vh - 120px)',
-  },
-  list: { margin: 0, paddingLeft: 20 },
-  listItem: { marginBottom: 10 },
-  meta: { color: '#64748b', fontStyle: 'italic', fontSize: 13 },
-  chips: { display: 'flex', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    padding: '4px 10px',
-    backgroundColor: '#f1f5f9',
-    borderRadius: 999,
-    fontSize: 14,
-    color: '#0f172a',
-  },
-  originBox: {
-    padding: 12,
-    backgroundColor: '#f8fafc',
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  originText: { margin: '0 0 6px' },
-  status: { padding: 20, margin: 0, color: '#475569' },
-  empty: { margin: 0, color: '#64748b', fontStyle: 'italic' },
-};

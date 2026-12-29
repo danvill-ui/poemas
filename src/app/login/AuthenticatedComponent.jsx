@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { signOut, useSession } from 'next-auth/react';
+import Image from 'next/image';
 
 function normalizeApiUrl(raw) {
   const fallback = 'http://localhost:4000';
@@ -101,10 +102,9 @@ export default function AuthenticatedComponent({
   const accessToken = useMemo(() => getAccessToken(activeSession), [activeSession]);
 
   const initialAutorId = getAutorId(user?.autor);
+  const fileInputRef = useRef(null);
 
-  const [form, setForm] = useState(() =>
-    mapAutorToForm(user?.autor, userName)
-  );
+  const [form, setForm] = useState(() => mapAutorToForm(user?.autor, userName));
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
   const [hasAutorRecord, setHasAutorRecord] = useState(Boolean(initialAutorId));
@@ -126,26 +126,22 @@ export default function AuthenticatedComponent({
 
   useEffect(() => {
     if (status === 'loading' && !userId) return;
-
-    if (status === 'unauthenticated' && !userId) {
-      setIsLoadingAutor(false);
-      return;
-    }
+    if (status === 'unauthenticated' && !userId) return;
 
     let cancelled = false;
 
     async function loadAutorProfile() {
       setIsLoadingAutor(true);
       setErrorMsg('');
+
       try {
-        const url = userId
-          ? `${API_URL}/users/me/autor?usuarioId=${encodeURIComponent(userId)}`
-          : `${API_URL}/users/me/autor`;
+        const url = `${API_URL}/users/me/autor`;
 
         const res = await fetch(url, {
           method: 'GET',
           headers: buildAuthHeaders(accessToken),
           credentials: 'include',
+          cache: 'no-store',
         });
 
         if (res.status === 404) {
@@ -153,10 +149,14 @@ export default function AuthenticatedComponent({
             setHasAutorRecord(false);
             setForm((prev) => ({
               ...EMPTY_FORM,
-              nombre: prev.nombre || userName,
+              nombre: prev.nombre || userName || '',
             }));
           }
           return;
+        }
+
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Sesión no válida o caducada');
         }
 
         if (!res.ok) {
@@ -174,7 +174,11 @@ export default function AuthenticatedComponent({
       } catch (err) {
         console.error('Error cargando autor:', err);
         if (!cancelled) {
-          setErrorMsg('No se pudieron cargar los datos del autor.');
+          setErrorMsg(
+            err instanceof Error && err.message === 'Sesión no válida o caducada'
+              ? 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+              : 'No se pudieron cargar los datos del autor.'
+          );
         }
       } finally {
         if (!cancelled) {
@@ -183,11 +187,12 @@ export default function AuthenticatedComponent({
       }
     }
 
-    loadAutorProfile();
+    void loadAutorProfile();
+
     return () => {
       cancelled = true;
     };
-  }, [status, userId, userName, accessToken]);
+  }, [status, userId, accessToken, userName]);
 
   const handleChange = (field) => (e) => {
     const value = e.target.value;
@@ -227,6 +232,9 @@ export default function AuthenticatedComponent({
     if (avatarPreview && avatarPreview.startsWith('blob:')) {
       URL.revokeObjectURL(avatarPreview);
     }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setAvatarFile(null);
     setAvatarPreview('');
     setForm((prev) => ({ ...prev, imagen_url: '' }));
@@ -264,6 +272,9 @@ export default function AuthenticatedComponent({
       const uploadedUrl = data.imagen_url || data.autor?.imagen_url || '';
       if (avatarPreview && avatarPreview.startsWith('blob:')) {
         URL.revokeObjectURL(avatarPreview);
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
       }
       setAvatarFile(null);
       setAvatarPreview('');
@@ -350,14 +361,17 @@ export default function AuthenticatedComponent({
 
   const displayAvatarUrl = avatarPreview || form.imagen_url || userImage || '';
   const isBusy = isSaving || isUploadingAvatar;
+  const isSyncingAutor =
+    isLoadingAutor && !(status === 'unauthenticated' && !userId);
 
   return (
     <div className="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
-      {/* Cabecera siempre visible con avatar y selector de imagen */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           {displayAvatarUrl ? (
-            <img
+            <Image
+            width={60}
+            height={60}
               src={displayAvatarUrl}
               alt={form.nombre || userName || 'Avatar de autor'}
               className="w-14 h-14 rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0"
@@ -391,7 +405,6 @@ export default function AuthenticatedComponent({
         </button>
       </div>
 
-      {/* Bloque de subida de avatar siempre visible */}
       <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50/50 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <label
@@ -412,6 +425,7 @@ export default function AuthenticatedComponent({
         </div>
 
         <input
+          ref={fileInputRef}
           id="avatar-upload-input"
           type="file"
           accept="image/*"
@@ -572,7 +586,7 @@ export default function AuthenticatedComponent({
           </div>
         )}
 
-        {isLoadingAutor && (
+        {isSyncingAutor && (
           <p className="text-xs text-slate-500">Sincronizando datos del autor...</p>
         )}
 

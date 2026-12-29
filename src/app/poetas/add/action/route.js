@@ -22,7 +22,7 @@ export async function POST(req) {
     };
 
     // Hacer la llamada a tu API externa
-    const response = await fetch(`${process.env.BACK_URL}/poeta`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_ORFEOAPI_URL}/poeta`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

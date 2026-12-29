@@ -17,10 +17,7 @@ function normalizeApiUrl(raw) {
 }
 
 function getApiUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
-    process.env.NEXT_PUBLIC_POEMAS_API_URL ||
-    FALLBACK_API_URL;
+  const raw = process.env.NEXT_PUBLIC_ORFEOAPI_URL
   return normalizeApiUrl(raw);
 }
 

@@ -1,111 +1,147 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Box, Typography, Slider, Button, TextField } from '@mui/material';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 
-const MetricasPoemaForm = ({ valoresIniciales, onGuardar }) => {
+function normalizarMetricas(valores) {
+  return {
+    eco: valores?.eco ?? 0,
+    transgresion: valores?.transgresion ?? 0,
+    katarsis: valores?.katarsis ?? 0,
+  };
+}
+
+const MetricasPoemasForm = ({ valoresIniciales, onGuardar }) => {
   const pathname = usePathname();
-  const {data:session} =useSession();
-  
-  const match = pathname?.match(/\/poema\/([^\/]+)/);
+  const { data: session } = useSession();
+
+  const match = pathname?.match(/\/poema\/([^/]+)/);
   const isEnPoema = Boolean(match);
   const poemaId = match ? match[1] : null;
 
-  const [poemaInfo, setPoemaInfo] = useState({ titulo: '', autor: '' });
-  const [metricas, setMetricas] = useState({
-    eco: 0,
-    transgresion: 0,
-    katarsis: 0,
+  const [poemaInfoState, setPoemaInfoState] = useState({
+    poemaId: null,
+    titulo: '',
+    autor: '',
   });
+  const [metricasOverride, setMetricasOverride] = useState(null);
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    if (isEnPoema && poemaId) {
-      const urlPeticion = `/api/poema/${poemaId}/info`;
-      fetch(urlPeticion)
-        .then((res) => {
-          if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-          return res.json();
-        })
-        .then((data) => {
-          setPoemaInfo({
-            titulo: data.titulo_poema || '',
-            autor: data.autor_nombre || '',
-          });
-        })
-        .catch((err) => console.error('🔥 Error en el fetch del cliente:', err));
-    } else {
-      setPoemaInfo({ titulo: '', autor: '' });
-    }
-  }, [isEnPoema, poemaId, pathname]);
+    if (!isEnPoema || !poemaId) return;
 
-  useEffect(() => {
-    if (valoresIniciales) {
-      setMetricas({
-        eco: valoresIniciales.eco || 0,
-        transgresion: valoresIniciales.transgresion || 0,
-        katarsis: valoresIniciales.katarsis || 0,
+    const controller = new AbortController();
+    const urlPeticion = `/api/poema/${encodeURIComponent(poemaId)}/info`;
+
+    fetch(urlPeticion, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setPoemaInfoState({
+          poemaId,
+          titulo: data.titulo_poema || '',
+          autor: data.autor_nombre || '',
+        });
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          console.error('Error en el fetch del cliente:', err);
+        }
       });
-    }
-  }, [valoresIniciales]);
 
-  // Manejador para el Slider
-  const handleSliderChange = (prop) => (event, newValue) => {
-    if (!isEnPoema) return;
-    setMetricas({ ...metricas, [prop]: newValue });
+    return () => controller.abort();
+  }, [isEnPoema, poemaId]);
+
+  const poemaInfo =
+    isEnPoema && poemaId && poemaInfoState.poemaId === poemaId
+      ? poemaInfoState
+      : { titulo: '', autor: '' };
+
+  const baseMetricas = normalizarMetricas(valoresIniciales);
+  const metricas =
+    metricasOverride && metricasOverride.poemaId === poemaId
+      ? metricasOverride.valores
+      : baseMetricas;
+
+  const setCampoMetrica = (prop, value) => {
+    setMetricasOverride((prev) => {
+      const actual =
+        prev && prev.poemaId === poemaId ? prev.valores : baseMetricas;
+      return {
+        poemaId,
+        valores: { ...actual, [prop]: value },
+      };
+    });
   };
 
-  // Manejador para el TextField (permite escribir números de 0 a 100)
+  const handleSliderChange = (prop) => (_event, newValue) => {
+    if (!isEnPoema || !poemaId) return;
+    setCampoMetrica(prop, newValue);
+  };
+
   const handleInputChange = (prop) => (event) => {
-    if (!isEnPoema) return;
+    if (!isEnPoema || !poemaId) return;
     const value = event.target.value;
-    
-    // Permitir borrar el campo temporalmente
+
     if (value === '') {
-      setMetricas({ ...metricas, [prop]: '' });
+      setCampoMetrica(prop, '');
       return;
     }
 
     const numValue = Number(value);
-    if (!isNaN(numValue) && numValue >= 0 && numValue <= 100) {
-      setMetricas({ ...metricas, [prop]: numValue });
+    if (!Number.isNaN(numValue) && numValue >= 0 && numValue <= 100) {
+      setCampoMetrica(prop, numValue);
     }
   };
 
- const handleSubmit = async (e) => {
-  e.preventDefault();
-  if (isEnPoema && poemaId) {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!isEnPoema || !poemaId || guardando) return;
+
+    const payload = {
+      eco: Number(metricas.eco) || 0,
+      transgresion: Number(metricas.transgresion) || 0,
+      katarsis: Number(metricas.katarsis) || 0,
+      userId: session?.user?.id || session?.user?.email || null,
+    };
+
+    setGuardando(true);
     try {
-      const response = await fetch(`/api/poema/${poemaId}/metricas`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          eco: Number(metricas.eco) || 0,
-          transgresion: Number(metricas.transgresion) || 0,
-          katarsis: Number(metricas.katarsis) || 0,
-          userId: session?.user?.id || session?.user?.email, // Mandamos el identificador del usuario
-        }),
-      });
+      const response = await fetch(
+        `/api/poema/${encodeURIComponent(poemaId)}/metricas`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
 
       if (!response.ok) throw new Error('Error al guardar');
-      
+
       const resultado = await response.json();
-      console.log("✅ Percepción guardada correctamente:", resultado);
-      
+      if (typeof onGuardar === 'function') {
+        onGuardar(resultado);
+      }
     } catch (error) {
-      console.error("🔥 Error al enviar la percepción:", error);
+      console.error('Error al enviar la percepción:', error);
+    } finally {
+      setGuardando(false);
     }
-  }
-};
+  };
 
   return (
-    <Box 
-      component="form" 
-      onSubmit={handleSubmit} 
-      className={`w-full max-w-md p-6 rounded-lg shadow-sm transition-opacity bg-marble ${!isEnPoema ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
+    <Box
+      component="form"
+      onSubmit={handleSubmit}
+      className={`w-full max-w-md p-6 rounded-lg shadow-sm transition-opacity bg-marble ${
+        !isEnPoema ? 'opacity-50 pointer-events-none' : 'opacity-100'
+      }`}
     >
-
       {isEnPoema && poemaInfo.titulo && (
         <div className="mb-4">
           <Typography variant="subtitle1" className="font-serif italic text-gold">
@@ -135,16 +171,22 @@ const MetricasPoemaForm = ({ valoresIniciales, onGuardar }) => {
             type="number"
             value={metricas.eco}
             onChange={handleInputChange('eco')}
-            disabled={!isEnPoema}
+            disabled={!isEnPoema || guardando}
             size="small"
-            inputProps={{ min: 0, max: 100, style: { textAlign: 'center', padding: '4px 8px' } }}
+            slotProps={{
+              htmlInput: {
+                min: 0,
+                max: 100,
+                style: { textAlign: 'center', padding: '4px 8px' },
+              },
+            }}
             sx={{ width: '70px' }}
           />
         </div>
         <Slider
           value={typeof metricas.eco === 'number' ? metricas.eco : 0}
           onChange={handleSliderChange('eco')}
-          disabled={!isEnPoema}
+          disabled={!isEnPoema || guardando}
           min={0}
           max={100}
           step={1}
@@ -166,16 +208,24 @@ const MetricasPoemaForm = ({ valoresIniciales, onGuardar }) => {
             type="number"
             value={metricas.transgresion}
             onChange={handleInputChange('transgresion')}
-            disabled={!isEnPoema}
+            disabled={!isEnPoema || guardando}
             size="small"
-            inputProps={{ min: 0, max: 100, style: { textAlign: 'center', padding: '4px 8px' } }}
+            slotProps={{
+              htmlInput: {
+                min: 0,
+                max: 100,
+                style: { textAlign: 'center', padding: '4px 8px' },
+              },
+            }}
             sx={{ width: '70px' }}
           />
         </div>
         <Slider
-          value={typeof metricas.transgresion === 'number' ? metricas.transgresion : 0}
+          value={
+            typeof metricas.transgresion === 'number' ? metricas.transgresion : 0
+          }
           onChange={handleSliderChange('transgresion')}
-          disabled={!isEnPoema}
+          disabled={!isEnPoema || guardando}
           min={0}
           max={100}
           step={1}
@@ -197,16 +247,22 @@ const MetricasPoemaForm = ({ valoresIniciales, onGuardar }) => {
             type="number"
             value={metricas.katarsis}
             onChange={handleInputChange('katarsis')}
-            disabled={!isEnPoema}
+            disabled={!isEnPoema || guardando}
             size="small"
-            inputProps={{ min: 0, max: 100, style: { textAlign: 'center', padding: '4px 8px' } }}
+            slotProps={{
+              htmlInput: {
+                min: 0,
+                max: 100,
+                style: { textAlign: 'center', padding: '4px 8px' },
+              },
+            }}
             sx={{ width: '70px' }}
           />
         </div>
         <Slider
           value={typeof metricas.katarsis === 'number' ? metricas.katarsis : 0}
           onChange={handleSliderChange('katarsis')}
-          disabled={!isEnPoema}
+          disabled={!isEnPoema || guardando}
           min={0}
           max={100}
           step={1}
@@ -218,22 +274,22 @@ const MetricasPoemaForm = ({ valoresIniciales, onGuardar }) => {
         />
       </Box>
 
-      <Button 
-        type="submit" 
-        variant="contained" 
+      <Button
+        type="submit"
+        variant="contained"
         fullWidth
-        disabled={!isEnPoema}
-        sx={{ 
-          backgroundColor: 'var(--color-gold)', 
+        disabled={!isEnPoema || guardando}
+        sx={{
+          backgroundColor: 'var(--color-gold)',
           fontFamily: 'serif',
           textTransform: 'none',
-          '&:hover': { backgroundColor: 'var(--terracotta)' } 
+          '&:hover': { backgroundColor: 'var(--terracotta)' },
         }}
       >
-        Guardar Percepción
+        {guardando ? 'Guardando...' : 'Guardar Percepción'}
       </Button>
     </Box>
   );
 };
 
-export default MetricasPoemaForm;
+export default MetricasPoemasForm;

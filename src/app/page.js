@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { getPoemasDestacados } from "./data/poema";
 import CircularProgress from "@mui/material/CircularProgress";
 import PresentacionOrfeo from "@/components/main/Presentacion";
+import Image from "next/image";
 
 export default function HomePage() {
 
@@ -71,10 +72,11 @@ export default function HomePage() {
           {poetas.map((el, index) => {
             if (!el.imagen_url || el.imagen_url.trim() === "" || index > 3) return null;
             return <li key={index} className="flex flex-col items-center text-center shadow-md text-terracotta min-w-0 p-4 overflow-hidden">
-  <img 
+  <Image
+  width={50}
+  height={50}
     src={el.imagen_url} 
     className="mx-auto rounded-full object-cover" 
-    style={{ width: 50, height: 50 }} 
     alt={el.nombre}
   />
   <h3 className="text-gold font-bold text-2xl my-3">{el.nombre}</h3>
