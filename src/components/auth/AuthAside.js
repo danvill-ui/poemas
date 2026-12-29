@@ -23,7 +23,7 @@ function normalizeApiUrl(raw) {
 }
 
 function getApiUrl() {
-  return   process.env.NEXT_PUBLIC_ORFEOAPI_URL 
+  return process.env.NEXT_PUBLIC_ORFEOAPI_URL 
 }
 
 const DRAWER_WIDTH = 288; // w-72
@@ -40,7 +40,6 @@ export default function AuthAside() {
   const { data: session } = useSession();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-
   const [open, setOpen] = useState(false);
   const [poeta, setPoeta] = useState(null);
   const [listPoemas, setListPoemas] = useState([]);
