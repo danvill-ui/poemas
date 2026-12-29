@@ -4,11 +4,17 @@ import Link from "next/link";
 
 import { obtenerColorEmocionalOrfeo } from "@/utils/poemColor";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth"; // ajusta a tu ruta real
+import { authOptions } from "@/lib/auth";
 import CabeceraPoema from "./CabeceraPoema";
 import Image from "next/image";
 
-const BASE_URL = process.env.ORFEOURL || "http://localhost:3000";
+const BASE_URL = (
+  process.env.ORFEOURL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://orfeo.io"
+    : "http://localhost:3000")
+).replace(/\/+$/, "");
+
 const API_BASE = (
   process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
   process.env.NEXT_PUBLIC_POEMAS_API_URL ||
@@ -126,7 +132,6 @@ function generarSchemaPoema({ poemaData, poetaData, slug }) {
   const generoOrForma = (p.forma_estrofica || p.metrica || p.genero || "").trim();
   const coleccionNombre = (p.coleccion_nombre || p.coleccion || "").trim();
 
-  // Dimensiones emocionales propias de Orfeo (escala 0-100)
   const metricasOrfeo = [
     { name: "katarsis", value: p.katarsis },
     { name: "transgresion", value: p.transgresion },
@@ -195,7 +200,6 @@ export async function generateMetadata(props) {
     const pageTitle = `${titulo} - ${autor} | orfeo.io`;
     const descriptionText = `Lee el poema "${titulo}" escrito por ${autor}. Descubre más poesía en orfeo.io.`;
     const currentUrl = `${BASE_URL}/poema/${params.poema}`;
-    const imageShare = `${BASE_URL}/img/default-share.png`;
 
     return {
       title: pageTitle,
@@ -210,23 +214,14 @@ export async function generateMetadata(props) {
         siteName: "orfeo.io",
         type: "article",
         authors: [autor],
-        images: [
-          {
-            url: imageShare,
-            width: 1200,
-            height: 630,
-            alt: titulo,
-          },
-        ],
       },
       twitter: {
         card: "summary_large_image",
         title: titulo,
         description: `Poema de ${autor}. orfeo.io`,
-        images: [imageShare],
       },
     };
-  } catch (error) {
+  } catch {
     return { title: "orfeo.io | Poesía" };
   }
 }
@@ -237,6 +232,7 @@ export default async function PagePoem(props) {
   const urlPoema = `${API_BASE}/poema/${poemaId}`;
   const urlPoeta = `${API_BASE}/poema/${poemaId}/autor`;
   const urlRelacionados = `${API_BASE}/poema/${poemaId}/relacionados?distance=5`;
+
   const response = await fetch(urlPoema, { method: "GET", cache: "no-store" });
   const responsePoeta = await fetch(urlPoeta, { method: "GET", cache: "no-store" });
   const responseRelacionado = await fetch(urlRelacionados, { method: "GET", cache: "no-store" });
@@ -255,10 +251,9 @@ export default async function PagePoem(props) {
     currentUserId != null &&
       poeta?.usuario_id != null &&
       Number(poeta.usuario_id) === Number(currentUserId)
-  
   );
 
-    const esAdmin = Boolean( session?.user?.rol==='admin')
+  const esAdmin = Boolean(session?.user?.rol === "admin");
 
   const color = obtenerColorEmocionalOrfeo(
     poema?.poema.eco,
@@ -272,8 +267,6 @@ export default async function PagePoem(props) {
     slug: params.poema,
   });
 
-
-  console.log('color en poema ',color)
   return (
     <>
       <script
@@ -286,42 +279,40 @@ export default async function PagePoem(props) {
         className="flex flex-col items-center justify-center my-0 md:my-4 px-4 py-2 sticky top-0 z-50 bg-white"
         style={{ top: "var(--height-header)" }}
       >
-        <div className="flex items-center gap-3 ">
-          
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-3 min-w-0 max-w-full flex-col">
-          
-          <h1
-            title={poema.poema.titulo}
-            className="text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[3px] leading-snug m-0 min-w-0 break-words line-clamp-4 sm:line-clamp-none"
-          >
-            
-            {poema.poema.titulo}
-          </h1>
-     <CabeceraPoema poema={poema} color={color} puedeEditar={esAutorDelPoema || esAdmin} />
-         
-            
-         
-        </div>
+            <h1
+              title={poema.poema.titulo}
+              className="text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[3px] leading-snug m-0 min-w-0 break-words line-clamp-4 sm:line-clamp-none"
+            >
+              {poema.poema.titulo}
+            </h1>
+            <CabeceraPoema
+              poema={poema}
+              color={color}
+              puedeEditar={esAutorDelPoema || esAdmin}
+            />
+          </div>
         </div>
         <Link
           href={`/poetas/${poeta.id}`}
           className="text-center text-underline poeta flex mx-auto"
         >
           <Image
-            src={"/img/soplo.svg"}
+            src="/img/soplo.svg"
             alt=""
             width={20}
             height={20}
-            className={"me-2 mt-1"}
+            className="me-2 mt-1"
             style={{ borderRadius: "100%" }}
           />
           <b>{poeta.nombre}</b>
           <Image
-            src={"/img/soplo.svg"}
-            width={20 }
-           height={20}
+            src="/img/soplo.svg"
+            width={20}
+            height={20}
             alt=""
-            className={"ms-2 mt-1"}
+            className="ms-2 mt-1"
             style={{
               borderRadius: "100%",
               transform: "scaleX(-1)",
@@ -329,9 +320,13 @@ export default async function PagePoem(props) {
           />
         </Link>
       </header>
-      
 
-      <ContentPoem poema={poema} relacionados={relacionados} puedeEditar={esAutorDelPoema || esAdmin} usuario={session?.user}/>
-     </>
+      <ContentPoem
+        poema={poema}
+        relacionados={relacionados}
+        puedeEditar={esAutorDelPoema || esAdmin}
+        usuario={session?.user}
+      />
+    </>
   );
 }
