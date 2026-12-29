@@ -23,8 +23,7 @@ function normalizeApiUrl(raw) {
 }
 
 function getApiUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_ORFEOAPI_URL 
+  return   process.env.NEXT_PUBLIC_ORFEOAPI_URL 
 }
 
 const DRAWER_WIDTH = 288; // w-72
