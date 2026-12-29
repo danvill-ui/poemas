@@ -1,5 +1,6 @@
 import { useState,useEffect } from "react"
 import PoemChips from "../PoemChips"
+import Image from "next/image"
 
 
 
