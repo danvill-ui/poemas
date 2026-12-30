@@ -2,8 +2,6 @@ import { useState,useEffect } from "react"
 import PoemChips from "../PoemChips"
 import Image from "next/image"
 
-
-
 export default function PresentacionOrfeo(){
     const [numero,setNumero]=useState(0)
     const etapas=[

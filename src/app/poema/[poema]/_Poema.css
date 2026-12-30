@@ -30,8 +30,7 @@
     color:var(--color-gold);
     position:relative;
     text-transform:uppercase;
-    font-size: 150%;
+    font-size: 250%;
     font-family:"serif";
-    float: left;
     margin-right: 0.1rem;
 }}
