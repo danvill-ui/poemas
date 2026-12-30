@@ -1,4 +1,5 @@
 @import "@phosphor-icons/web/regular";
+@import "@phosphor-icons/web/fill";
 @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Dorsa&display=swap');
@@ -9,16 +10,19 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Importación de fuentes */
-
-
 :root {
   --color-marble: #F2EFE9;
   --color-gold: #B89D66;
-  --height-header : 70px;
+
   --orfeo-transgresion: #E11D48;
+  --orfeo-transgresion-rgb: 225 29 72;
+
   --orfeo-eco: #1C91FF;
+  --orfeo-eco-rgb: 28 145 255;
+
   --orfeo-katarsis: #FABE12;
+  --orfeo-katarsis-rgb: 250 190 18;
+
   --height-header: 60px; /* Altura por defecto para móviles */
 }
 
@@ -31,7 +35,6 @@
 @layer base {
   html {
     font-size: 16px;
-    /* Aplicamos el color de fondo base desde la paleta configurada en Tailwind */
     @apply bg-white;
   }
 
@@ -43,14 +46,15 @@
 
   body {
     margin: 0;
-    /* Usamos la fuente serif principal por defecto */
     @apply font-sans;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-serif ;
+    @apply font-serif;
   }
 }
+
+/* Resto de utilidades y @font-face de icomoon sin cambios */
 
 /* Clases de utilidad personalizadas */
 .verso {

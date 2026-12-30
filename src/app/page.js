@@ -64,7 +64,7 @@ const esTres = poetasVisibles.length === 3;
 
     </section>
     <section className="bg-onyx/90 text-terracotta py-10 px-3 grow">
-    <h2 className="text-center text-3xl mb-6 font-serif text-gold font-bold underline">
+    <h2 className="text-center text-3xl mb-6 font-serif text-gold font-bold">
       Poetas
     </h2>
 
@@ -97,6 +97,7 @@ const esTres = poetasVisibles.length === 3;
                 src={el.imagen_url}
                 className="mx-auto rounded-full"
                 alt={el.nombre}
+                unoptimized
               />
               </figure>
               <header style={{minHeight:'100px'}}>
