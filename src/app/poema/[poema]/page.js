@@ -267,6 +267,8 @@ export default async function PagePoem(props) {
     slug: params.poema,
   });
 
+  console.log('poema =',poema)
+
   return (
     <>
       <script

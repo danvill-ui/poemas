@@ -27,7 +27,7 @@ import {
 } from "@/lib/store/searchSlice";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
 
-const API_BASE =  process.env.NEXT_PUBLIC_ORFEOAPI_URL
+const API_BASE = process.env.NEXT_PUBLIC_ORFEOAPI_URL;
 
 const DEBOUNCE_MS = 450;
 
@@ -37,6 +37,7 @@ function normalizeTemas(temas) {
     .filter(Boolean)
     .sort();
 }
+
 function normalizeTemaKey(tema) {
   return String(tema ?? '')
     .trim()
@@ -63,6 +64,7 @@ function buildCriteriaKey(targetQuery, targetTemas) {
     .join(',');
   return `${q}|${temasKey}`;
 }
+
 function TemaChip({ tema, index, isSelected, onToggle }) {
   const iconClass = useTermIcon(tema);
 
@@ -209,7 +211,6 @@ export default function CustomSearchDropdown() {
   }, []);
 
   const closeDropdown = useCallback(() => {
-    // Cancela debounce y búsqueda por palabra pendiente, pero NO aborta activePaginationPromiseRef
     abortQuerySearch();
     dispatch(setOpen(false));
   }, [abortQuerySearch, dispatch]);
@@ -280,7 +281,6 @@ export default function CustomSearchDropdown() {
     [abortQuerySearch, dispatch, scrollToTop, startFetch]
   );
 
-  // Cierra la capa al cambiar de ruta o de parámetro de poema
   useEffect(() => {
     if (prevRouteKeyRef.current !== routeKey) {
       prevRouteKeyRef.current = routeKey;
@@ -290,14 +290,12 @@ export default function CustomSearchDropdown() {
     }
   }, [routeKey, closeDropdown, dispatch]);
 
-  // Al desmontar, aborta búsqueda por palabra/debounce (deja intacta paginación si está en vuelo)
   useEffect(() => {
     return () => {
       abortQuerySearch();
     };
   }, [abortQuerySearch]);
 
-  // Al abrir: solo busca si Redux no tiene ya resultados para (query, selectedTemas, page)
   useEffect(() => {
     if (!open || debounceRef.current || isComposingRef.current) return;
 
@@ -325,25 +323,25 @@ export default function CustomSearchDropdown() {
     startFetch,
   ]);
 
-const handleChipClick = (e, el) => {
-  e.stopPropagation();
-  e.preventDefault();
+  const handleChipClick = (e, el) => {
+    e.stopPropagation();
+    e.preventDefault();
 
-  abortQuerySearch();
+    abortQuerySearch();
 
-  const targetKey = normalizeTemaKey(el);
-  const alreadySelected = hasTemaSelected(selectedTemas, el);
-  const nuevosTemas = alreadySelected
-    ? selectedTemas.filter((t) => normalizeTemaKey(t) !== targetKey)
-    : [...selectedTemas, el];
+    const targetKey = normalizeTemaKey(el);
+    const alreadySelected = hasTemaSelected(selectedTemas, el);
+    const nuevosTemas = alreadySelected
+      ? selectedTemas.filter((t) => normalizeTemaKey(t) !== targetKey)
+      : [...selectedTemas, el];
 
-  dispatch(toggleTema(el));
-  dispatch(setPage(1));
-  openDropdown();
-  scrollToTop();
+    dispatch(toggleTema(el));
+    dispatch(setPage(1));
+    openDropdown();
+    scrollToTop();
 
-  startFetch(1, query, nuevosTemas, { isPagination: false });
-};
+    startFetch(1, query, nuevosTemas, { isPagination: false });
+  };
 
   const handleScroll = (e) => {
     const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
@@ -371,7 +369,6 @@ const handleChipClick = (e, el) => {
     if (!sortBy) return 0;
     return (b[sortBy] || 0) - (a[sortBy] || 0);
   });
-
 
   useEffect(() => {
     const handlePointerDownOutside = (event) => {
@@ -644,133 +641,177 @@ const handleChipClick = (e, el) => {
                   pointerEvents: isRefreshingFirstPage ? 'none' : 'auto',
                 }}
               >
-                {sortedOptions.map((option) => (
-                  <Box
-                    key={option.poema_id}
-                    onClick={() => {
-                      if (!option.enlace_poema) return;
+                {sortedOptions.map((option) => {
+                  const totalLikes = Number(option?.total_likes) || 0;
+                  const hasLikes = totalLikes > 0;
 
-                      const targetPath = new URL(
-                        option.enlace_poema,
-                        window.location.href
-                      ).pathname;
-
-                      dispatch(setPreserveOpenOnNavigation(false));
-                      closeDropdown();
-                      inputRef.current?.blur();
-
-                      if (targetPath !== pathname) {
-                        router.push(option.enlace_poema);
-                      }
-                    }}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 2,
-                      padding: '12px 16px',
-                      borderBottom: '1px solid #e0e0e0',
-                      cursor: 'pointer',
-                      transition: 'background-color 140ms ease',
-                      '&:hover': { backgroundColor: '#f8f6f0' },
-                    }}
-                  >
+                  return (
                     <Box
+                      key={option.poema_id}
+                      onClick={() => {
+                        if (!option.enlace_poema) return;
+
+                        const targetPath = new URL(
+                          option.enlace_poema,
+                          window.location.href
+                        ).pathname;
+
+                        dispatch(setPreserveOpenOnNavigation(false));
+                        closeDropdown();
+                        inputRef.current?.blur();
+
+                        if (targetPath !== pathname) {
+                          router.push(option.enlace_poema);
+                        }
+                      }}
                       sx={{
                         display: 'flex',
                         alignItems: 'center',
+                        justifyContent: 'space-between',
                         gap: 2,
-                        flex: '1 1 auto',
-                        minWidth: 0,
+                        padding: '12px 16px',
+                        borderBottom: '1px solid #e0e0e0',
+                        cursor: 'pointer',
+                        transition: 'background-color 140ms ease',
+                        '&:hover': { backgroundColor: '#f8f6f0' },
                       }}
                     >
-                      <Avatar
-                        src={option.autor_imagen}
-                        alt={option.autor_nombre}
-                        sx={{ width: 40, height: 40, flexShrink: 0 }}
-                      />
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body1" className="font-serif truncate font-medium">
-                          {option.titulo_poema}
-                        </Typography>
-                        <Typography variant="caption" className="text-gray-500 truncate block">
-                          {option.autor_nombre}
-                        </Typography>
-                        <VersoAleatorioFila
-                          poemaId={option.poema_id}
-                          versoInicial={option.verso_aleatorio}
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 2,
+                          flex: '1 1 auto',
+                          minWidth: 0,
+                        }}
+                      >
+                        <Avatar
+                          src={option.autor_imagen}
+                          alt={option.autor_nombre}
+                          sx={{ width: 40, height: 40, flexShrink: 0 }}
                         />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body1" className="font-serif truncate font-medium">
+                            {option.titulo_poema}
+                          </Typography>
+                          <Typography variant="caption" className="text-gray-500 truncate block">
+                            {option.autor_nombre}
+                          </Typography>
+                          <VersoAleatorioFila
+                            poemaId={option.poema_id}
+                            versoInicial={option.verso_aleatorio}
+                          />
+                        </Box>
+                      </Box>
+
+                      <Box
+                        className="hidden md:flex items-center justify-end gap-1.5 flex-wrap max-w-[38%]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {option?.temas_clave?.length
+                          ? option.temas_clave.map((el, index) => (
+                              <TemaChip
+                                key={`${option.poema_id}-${el}-${index}`}
+                                tema={el}
+                                index={index}
+                                isSelected={hasTemaSelected(selectedTemas, el)}
+                                onToggle={handleChipClick}
+                              />
+                            ))
+                          : null}
+                      </Box>
+
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1.5,
+                          flexShrink: 0,
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Tooltip
+                          title={totalLikes === 1 ? '1 me gusta' : `${totalLikes} me gusta`}
+                          arrow
+                          enterDelay={120}
+                          leaveDelay={100}
+                          slotProps={{
+                            popper: {
+                              sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
+                            },
+                          }}
+                        >
+                          <Box
+                            component="span"
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium select-none shrink-0 ${
+                              hasLikes
+                                ? 'bg-gold/15 text-onyx border border-gold/40'
+                                : 'text-gray-500 border border-black/10'
+                            }`}
+                          >
+                            <i
+                              className={`${
+                                hasLikes ? 'ph-fill text-gold' : 'ph text-gray-500'
+                              } ph-thumbs-up text-sm shrink-0`}
+                              aria-hidden="true"
+                            />
+                            <span className="tabular-nums font-semibold">{totalLikes}</span>
+                          </Box>
+                        </Tooltip>
+
+                        <Tooltip
+                          title={
+                            <div className="p-1">
+                              <GraficoQuesitos
+                                eco={option.eco}
+                                transgresion={option.transgresion}
+                                katarsis={option.katarsis}
+                                visible={true}
+                                size="md"
+                                mostrarLeyenda={true}
+                              />
+                            </div>
+                          }
+                          arrow
+                          enterDelay={120}
+                          leaveDelay={100}
+                          slotProps={{
+                            tooltip: {
+                              sx: {
+                                bgcolor: 'rgba(255, 255, 255, 0.96)',
+                                color: '#111827',
+                                border: '1px solid rgba(0, 0, 0, 0.12)',
+                                boxShadow: 3,
+                                maxWidth: 'none',
+                              },
+                            },
+                            arrow: {
+                              sx: {
+                                color: 'rgba(255, 255, 255, 0.96)',
+                              },
+                            },
+                            popper: {
+                              sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
+                            },
+                          }}
+                        >
+                          <span
+                            className="inline-flex items-center shrink-0"
+                            onMouseDown={(e) => e.stopPropagation()}
+                          >
+                            <GraficoQuesitos
+                              eco={option.eco}
+                              transgresion={option.transgresion}
+                              katarsis={option.katarsis}
+                              size="xs"
+                              mostrarLeyenda={false}
+                            />
+                          </span>
+                        </Tooltip>
                       </Box>
                     </Box>
-
-                    <Box
-                      className="hidden md:flex items-center justify-end gap-1.5 flex-wrap max-w-[46%]"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {option?.temas_clave?.length
-                        ? option.temas_clave.map((el, index) => (
-                            <TemaChip
-  key={`${option.poema_id}-${el}-${index}`}
-  tema={el}
-  index={index}
-  isSelected={hasTemaSelected(selectedTemas, el)}
-  onToggle={handleChipClick}
-/>
-                          ))
-                        : null}
-                    </Box>
-
-                    <Tooltip
-                      title={
-                        <div className="p-1">
-                          <GraficoQuesitos
-                            eco={option.eco}
-                            transgresion={option.transgresion}
-                            katarsis={option.katarsis}
-                            visible={true}
-                            size="md"
-                            mostrarLeyenda={true}
-                          />
-                        </div>
-                      }
-                      arrow
-                      enterDelay={120}
-                      leaveDelay={100}
-                      slotProps={{
-                        tooltip: {
-                          sx: {
-                            bgcolor: 'rgba(255, 255, 255, 0.96)',
-                            color: '#111827',
-                            border: '1px solid rgba(0, 0, 0, 0.12)',
-                            boxShadow: 3,
-                            maxWidth: 'none',
-                          },
-                        },
-                        arrow: {
-                          sx: {
-                            color: 'rgba(255, 255, 255, 0.96)',
-                          },
-                        },
-                        popper: {
-                          sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
-                        },
-                      }}
-                    >
-                      <span
-                        className="inline-flex items-center shrink-0"
-                        onMouseDown={(e) => e.stopPropagation()}
-                      >
-                        <GraficoQuesitos
-                          eco={option.eco}
-                          transgresion={option.transgresion}
-                          katarsis={option.katarsis}
-                          size="xs"
-                          mostrarLeyenda={false}
-                        />
-                      </span>
-                    </Tooltip>
-                  </Box>
-                ))}
+                  );
+                })}
 
                 {loading && page > 1 && (
                   <Box sx={{ p: 2, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5 }}>

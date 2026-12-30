@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CircularProgress } from '@mui/material';
 import './_Poema.css';
 import { TarjetaPoemaEmocional } from '@/components/Poema/TarjetaPoemaEmocional';
-import Image from 'next/image';
+import TarjetaPoema from '@/components/TarjetaPoema';
 
 function leerUsuarioSesion() {
   if (typeof window === 'undefined') return null;
@@ -43,6 +43,7 @@ export default function Poema({
   const [poemaActual, setPoemaActual] = useState(poemaInicial);
   const [usuarioStorage, setUsuarioStorage] = useState(null);
 
+  console.log('jardemorlar',poema?.poema?.total_likes)
   useEffect(() => {
     if (usuarioProp) return;
     let active = true;
@@ -97,6 +98,7 @@ export default function Poema({
   return (
     <>
       <section className="text-center mb-9 md:text-center font-sans text-onyx text-2xl p-3">
+       
         {estrofas.map((est, index) => (
           <Estrofa key={index} estrofa={est.versos} className="estrofa" />
         ))}
@@ -120,35 +122,10 @@ export default function Poema({
           <b>Sentimientos parecidos:</b>
         </h2>
         <br />
-        <ol className="grid-container container mb-5">
+        <ol className="container mx-auto mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {relacionados
             ? relacionados.map((el, index) => (
-                <li
-                  key={el.poema_id ?? index}
-                  className="grid-col-3 border border-bold flex p-3 shadow-lg rounded-lg bg-gold/10"
-                >
-                  <div className="mx-auto">
-                    <Link
-                      href={`/poema/${el.poema_id}`}
-                      className="text-serif uppercase text-gold text-center flex flex-col"
-                    >
-                      {el.autor_imagen ? (
-                        <Image
-                          src={el.autor_imagen}
-                          width={50}
-                          height={50}
-                          style={{ borderRadius: '100%' }}
-                          className="mx-auto my-2"
-                          alt={el.autor_nombre}
-                        />
-                      ) : (
-                        <div style={{ width: 50, height: 50 }} className="mx-auto my-2" />
-                      )}
-                      <b>{el.autor_nombre}</b>
-                      {el.titulo_poema}
-                    </Link>
-                  </div>
-                </li>
+               <TarjetaPoema key={index} poema={el} />
               ))
             : null}
         </ol>

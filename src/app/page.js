@@ -10,15 +10,13 @@ import Image from "next/image";
 export default function HomePage() {
 
   const [poetas, setPoetas] = useState([])
-
   const [poemasDestacados, setPoemasDestacados] = useState([])
 
   useEffect(() => {
 
     const setPoets = async () => {
-      const jander = await getPoetasDestacados()
-      
-      const poemas = await getPoemasDestacados(3,0)
+    const jander = await getPoetasDestacados()
+    const poemas = await getPoemasDestacados(3,0)
       setPoetas(jander)
   
       setPoemasDestacados(poemas)
@@ -26,7 +24,11 @@ export default function HomePage() {
 
     setPoets()
   }, [])
+const poetasVisibles = poetas.filter(
+  (el) => el.imagen_url && el.imagen_url.trim() !== ''
+).slice(0, 4);
 
+const esTres = poetasVisibles.length === 3;
 
 
   return <>
@@ -61,44 +63,65 @@ export default function HomePage() {
       </ol>
 
     </section>
-    <section className={'bg-onyx/90 text-terracotta py-10 px-3 grow'}>
+    <section className="bg-onyx/90 text-terracotta py-10 px-3 grow">
+    <h2 className="text-center text-3xl mb-6 font-serif text-gold font-bold underline">
+      Poetas
+    </h2>
 
-      <h2 className={'text-center text-3xl mb-4 font-serif text-gold font-bold text-underline'}>Poetas</h2>
+    <div className="container mx-auto">
+      {poetas.length === 0 ? (
+        <div className="flex justify-center py-8">
+          <CircularProgress />
+        </div>
+      ) : (
+        <ol
+          className={
+    esTres
+      ? 'flex flex-wrap justify-center gap-4 w-full'
+      : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 w-full'
+  }
+        >
+          {poetasVisibles.map((el) => (
+            <li
+              key={el.id ?? el.nombre}
+              className={`flex flex-col items-center text-center shadow-md text-terracotta min-w-0 p-4 overflow-hidden ${
+                esTres ? 'w-full sm:w-[calc(50%-0.5rem)] md:w-[calc(25%-0.75rem)]' : ''
+              }`}
+            >
+              
+              
+              <figure style={{minHeight:'100px'}}>
+                <Image
+                width={50}
+                height={70}
+                src={el.imagen_url}
+                className="mx-auto rounded-full"
+                alt={el.nombre}
+              />
+              </figure>
+              <header style={{minHeight:'100px'}}>
+                  <h3 className="text-gold font-bold text-2xl my-3">{el.nombre}</h3>
+              </header>
+            
 
-      <div className={' flex '}>
-        
-      {poetas.length === 0 && <p className={'text-center text-onyx text-center w-100 mx-auto'}><CircularProgress /></p>}
-        <ol className={'grid grid-cols-1 md:grid-cols-4 gap-4'}>
-          {poetas.map((el, index) => {
-            if (!el.imagen_url || el.imagen_url.trim() === "" || index > 3) return null;
-            return <li key={index} className="flex flex-col items-center text-center shadow-md text-terracotta min-w-0 p-4 overflow-hidden">
-  <Image
-  width={50}
-  height={50}
-    src={el.imagen_url} 
-    className="mx-auto rounded-full object-cover" 
-    alt={el.nombre}
-  />
-  <h3 className="text-gold font-bold text-2xl my-3">{el.nombre}</h3>
-  
-  {/* El min-w-0 en el padre (li) y el block aquí aseguran que el line-clamp funcione */}
-  <article className="text-white mb-5 overflow-hidden break-words [-webkit-box-orient:vertical] [-webkit-line-clamp:4] [display:-webkit-box]" dangerouslySetInnerHTML={{ __html: el.biografia ?? '' }}/>
+              <article
+                className="text-white mb-5 overflow-hidden break-words [-webkit-box-orient:vertical] [-webkit-line-clamp:4] [display:-webkit-box]"
+                dangerouslySetInnerHTML={{ __html: el.biografia ?? '' }}
+              />
 
-  <Button 
-    href={`/poetas/${el.id}`} 
-    className="!bg-gold text-onyx hover:bg-gold-light transition-all rounded-md mt-auto p-2 w-fit mx-auto"
-    variant="contained"
-    style={{marginTop:'auto'}}
-  >
-   Poemas y biografía
-  </Button>
-</li>
-          })}
-
-
+              <Button
+                href={`/poetas/${el.id}`}
+                className="!bg-gold text-onyx hover:bg-gold-light transition-all rounded-md mt-auto p-2 w-fit mx-auto"
+                variant="contained"
+              >
+                Poemas y biografía
+              </Button>
+            </li>
+          ))}
         </ol>
-      </div>
-    </section>
+      )}
+    </div>
+  </section>
 
   </>
 }

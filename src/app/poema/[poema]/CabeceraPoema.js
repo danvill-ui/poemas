@@ -1,15 +1,41 @@
 'use client';
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
+import LikeButton from '@/components/Btn/BtnLike/BtnLike'
 
-export default function CabeceraPoema({ poema, color, puedeEditar }) {
+export default function CabeceraPoema({
+  poema,
+  color,
+  puedeEditar,
+  userId = null,
+  onRequireAuth,
+  onLikeChange,
+}) {
+  const { data: session, status } = useSession();
   const [openMenu, setOpenMenu] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
+  const poemaData = poema?.poema ?? {};
+  const poemaId = poemaData?.id;
+  const initialLiked = Boolean(poemaData?.liked_by_user);
+  const initialCount = Number(poemaData?.total_likes) || 0;
+
+  const [likesCount, setLikesCount] = useState(initialCount);
+
+  useEffect(() => {
+    setLikesCount(initialCount);
+  }, [poemaId, initialCount]);
+
+  const effectiveUserId = userId ?? session?.user?.id ?? null;
+  const isAuthenticated =
+    status === "authenticated" ||
+    (Number.isInteger(Number(effectiveUserId)) && Number(effectiveUserId) > 0);
+
   const url = typeof window !== "undefined" ? window.location.href : "";
-  const titulo = poema?.poema?.titulo || "Poema en Orfeo";
+  const titulo = poemaData?.titulo || "Poema en Orfeo";
   const textoCompartir = `${titulo} — Orfeo`;
 
   const compartirNativo = async () => {
@@ -57,30 +83,65 @@ export default function CabeceraPoema({ poema, color, puedeEditar }) {
     },
   ];
 
+  const handleLikeChange = ({ liked, total_likes }) => {
+    if (typeof total_likes === "number") {
+      setLikesCount(total_likes);
+    }
+    onLikeChange?.({ liked, total_likes });
+  };
+
   return (
-    <div className="relative container mx-auto flex items-center justify-center gap-3 min-w-0 mb-0 md:mb-3  flex-nowrap">
+    <div className="relative container mx-auto flex items-center justify-center gap-3 min-w-0 mb-0 md:mb-3 flex-nowrap">
       {/* Círculo + métrica centrados */}
       <div className="flex items-center justify-center gap-2 min-w-0">
-         <Tooltip
-  title={
-    `Eco: ${poema.poema.eco} | Transgresion: ${poema.poema.transgresion} | Katarsis: ${poema.poema.katarsis}`
-
-  }
-  arrow
-
-><span>
-        
-                                    <GraficoQuesitos eco={poema.poema.eco} transgresion={poema.poema.transgresion} katarsis={poema.poema.katarsis} size={'sm'} mostrarLeyenda={false}/>
-        
+        <Tooltip
+          title={`Eco: ${poemaData.eco ?? 0} | Transgresion: ${poemaData.transgresion ?? 0} | Katarsis: ${poemaData.katarsis ?? 0}`}
+          arrow
+        >
+          <span>
+            <GraficoQuesitos
+              eco={poemaData.eco}
+              transgresion={poemaData.transgresion}
+              katarsis={poemaData.katarsis}
+              size="sm"
+              mostrarLeyenda={false}
+            />
           </span>
-                              </Tooltip>
+        </Tooltip>
         <b className="text-xs sm:text-sm text-onyx/70 text-center truncate">
-          {poema?.poema?.forma_metrica?.nombre}
+          {poemaData?.forma_metrica?.nombre}
         </b>
       </div>
 
-      {/* Botón de compartir centrado junto al bloque anterior */}
+      {/* Total de likes (siempre) + botón interactivo (si hay sesión) + compartir + edición */}
       <div className="relative flex items-center gap-1.5 flex-shrink-0">
+        {poemaId && (
+          isAuthenticated ? (
+            <LikeButton
+              poemaId={poemaId}
+              userId={effectiveUserId}
+              initialLiked={initialLiked}
+              initialCount={likesCount}
+              showLabel={false}
+              onChange={handleLikeChange}
+              onRequireAuth={onRequireAuth}
+            />
+          ) : (
+            <Tooltip
+              title={likesCount === 1 ? "1 me gusta" : `${likesCount} me gusta`}
+              arrow
+            >
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none">
+                <i
+                  className={`${likesCount > 0 ? "ph-fill text-gold" : "ph"} ph-thumbs-up text-base`}
+                  aria-hidden="true"
+                />
+                <span className="tabular-nums font-semibold">{likesCount}</span>
+              </span>
+            </Tooltip>
+          )
+        )}
+
         <button
           type="button"
           onClick={compartirNativo}
@@ -123,14 +184,15 @@ export default function CabeceraPoema({ poema, color, puedeEditar }) {
             ))}
           </div>
         )}
-         {puedeEditar && (
-            <Link
-              href={`/editor/${poema.poema.id}`}
-              className="text-center text-underline poeta flex mx-auto"
-            >
-              <i className={`ph ph-pencil ms-2 text-lg`} />
-            </Link>
-          )}
+
+        {puedeEditar && poemaId && (
+          <Link
+            href={`/editor/${poemaId}`}
+            className="text-center text-underline poeta flex mx-auto"
+          >
+            <i className="ph ph-pencil ms-2 text-lg" />
+          </Link>
+        )}
       </div>
     </div>
   );

@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import PoemChips from "@/components/PoemChips";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
-import { Tooltip } from "@mui/material";
+import { Tooltip,Button } from "@mui/material";
+import LikeButton from "./Btn/BtnLike/BtnLike";
+import { useSession } from "next-auth/react";
 
 function getApiBaseUrl() {
   const raw = process.env.NEXT_PUBLIC_ORFEOAPI_URL;
@@ -18,7 +20,11 @@ function crearSlugTitulo(titulo) {
 }
 
 export default function TarjetaPoema({ poema, nocache = false }) {
-  const poemaId = poema?.id;
+  const { data: session, status } = useSession();
+
+  console.log('poema',poema)
+const userId = session?.user?.id ?? null;
+  const poemaId = poema?.id || poema?.poema_id;
   const versoInicial = poema?.verso_aleatorio ?? null;
 
   const [versoState, setVersoState] = useState({
@@ -45,6 +51,8 @@ export default function TarjetaPoema({ poema, nocache = false }) {
         setLoadingState({ poemaId, active: true });
       }
     }, 0);
+
+
 
     fetch(`${apiBase}/poema/${poemaId}/verso-aleatorio${query}`, {
       method: "GET",
@@ -86,10 +94,10 @@ export default function TarjetaPoema({ poema, nocache = false }) {
     loadingState.active;
 
   return (
-    <li className="border border-gold/30 rounded-lg shadow-sm hover:shadow-md transition-shadow bg-gold/5 flex flex-col items-center text-center p-3 sm:p-4 flex-shrink-0 sm:flex-shrink w-[44vw] max-w-[190px] sm:max-w-none sm:w-auto h-[220px] sm:h-auto snap-start relative overflow-hidden">
+    <li className="border border-gold/30 rounded-lg shadow-sm hover:shadow-md transition-shadow bg-gold/5 flex flex-col items-center text-center  flex-shrink-0 sm:flex-shrink w-[44vw] max-w-[190px] sm:max-w-none sm:w-auto h-[220px] sm:h-auto snap-start relative overflow-hidden">
       <Link
-        href={`/poema/${slugTitulo}-${poemaId}`}
-        className="w-full h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2"
+        href={`/poema/${poemaId}`}
+        className="w-full h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 p-3 sm:p-4"
       >
         <div className="w-full flex flex-col items-center min-h-0">
           <Tooltip
@@ -140,8 +148,11 @@ export default function TarjetaPoema({ poema, nocache = false }) {
           </Tooltip>
 
           <h3 className="font-bold text-onyx font-serif text-xs sm:text-base line-clamp-2 leading-snug mt-1">
-            {poema?.titulo || "Sin título"}
+            {poema?.titulo || poema?.titulo_poema || "Sin título"}
           </h3>
+          {poema?.autor_nombre?<p>
+            {poema?.autor_nombre}
+          </p>:null}
 
           <p className="mt-1 text-[11px] sm:text-xs text-onyx/70 italic line-clamp-2 sm:line-clamp-3 leading-tight">
             {cargandoVerso ? "Cargando verso..." : versoVisible || ""}
@@ -151,7 +162,13 @@ export default function TarjetaPoema({ poema, nocache = false }) {
         <div className="w-full max-h-[2.6rem] sm:max-h-none overflow-hidden flex justify-center">
           <PoemChips temas={poema?.temas_clave} />
         </div>
-      </Link>
+         </Link>
+        <footer className="w-full bg-white py-3 flex items-center justify-between">
+      
+            <LikeButton poemaId={poemaId} userId={userId}/>
+             <Button><i className="ph ph-chat-circle" /></Button>
+             
+        </footer>
     </li>
   );
 }
