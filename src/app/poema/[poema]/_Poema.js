@@ -7,6 +7,7 @@ import { CircularProgress } from '@mui/material';
 import './_Poema.css';
 import { TarjetaPoemaEmocional } from '@/components/Poema/TarjetaPoemaEmocional';
 import TarjetaPoema from '@/components/TarjetaPoema';
+import ComentariosPoema from '@/components/comentariosPoemas/ComentariosPoemas';
 
 function leerUsuarioSesion() {
   if (typeof window === 'undefined') return null;
@@ -44,6 +45,8 @@ export default function Poema({
   const [usuarioStorage, setUsuarioStorage] = useState(null);
 
   console.log('jardemorlar',poema?.poema?.total_likes)
+
+  
   useEffect(() => {
     if (usuarioProp) return;
     let active = true;
@@ -65,6 +68,21 @@ export default function Poema({
 
   const estrofas = poema?.estrofas;
 
+  useEffect(() => {
+  if (!poemaVisible?.id) return;
+  if (window.location.hash !== '#comentarios') return;
+
+const el = document.getElementById('comentarios');
+if (el) {
+  const headerVar = getComputedStyle(document.documentElement)
+    .getPropertyValue('--height-header')
+    .trim();
+  const headerHeight = parseFloat(headerVar) || 64;
+  const top = el.getBoundingClientRect().top + window.scrollY - headerHeight - 500;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+}, [poemaVisible?.id]);
+
   if (!estrofas || !poemaVisible) {
     return (
       <div className="flex justify-center items-center min-h-[50vh]">
@@ -72,6 +90,8 @@ export default function Poema({
       </div>
     );
   }
+
+  
 
   const esAdminUsuario =
     String(usuarioSesion?.rol || '').trim().toLowerCase() === 'admin';
@@ -103,8 +123,16 @@ export default function Poema({
           <Estrofa key={index} estrofa={est.versos} className="estrofa" />
         ))}
       </section>
-
-      <section className="container mb-6">
+ <section className={"my-4 py-6 bg-white shadow-[0_-6px_16px_-6px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.08)]"}>
+        <div className={' container'}>
+          <ComentariosPoema
+  poemaId={poemaVisible.id}
+  usuario={usuarioSesion}
+  esAdmin={usuarioSesion?.rol === 'admin'}
+/>
+        </div>
+      </section>
+      <section className="container mb-6" id="comentarios">
         <TarjetaPoemaEmocional
           poemaId={poemaVisible.id}
           eco={poemaVisible.eco}
@@ -116,6 +144,7 @@ export default function Poema({
           onSaved={handleSaved}
         />
       </section>
+     
 
       <section>
         <h2 className="container mt-5 text-bold">

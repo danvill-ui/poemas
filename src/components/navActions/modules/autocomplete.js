@@ -26,10 +26,102 @@ import {
   fetchPoemas,
 } from "@/lib/store/searchSlice";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
+import BtnComment from '@/components/Btn/BtnComment/BtnComment'
 
 const API_BASE = process.env.NEXT_PUBLIC_ORFEOAPI_URL;
 
 const DEBOUNCE_MS = 450;
+function ComentariosBadgeFila({ poemaId, totalInicial }) {
+  const tieneInicial = totalInicial !== undefined && totalInicial !== null;
+  const parsedInicial = Number(totalInicial);
+  const valorInicial =
+    tieneInicial && Number.isFinite(parsedInicial)
+      ? Math.max(0, parsedInicial)
+      : 0;
+
+  const [total, setTotal] = useState(valorInicial);
+  const router = useRouter();
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (tieneInicial) {
+      setTotal(valorInicial);
+      return;
+    }
+    if (!poemaId || !API_BASE) return;
+
+    const controller = new AbortController();
+
+    fetch(`${API_BASE}/poema/${poemaId}/comentarios?limit=1`, {
+      method: 'GET',
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (controller.signal.aborted || !data) return;
+        const raw =
+          data.total ??
+          data.total_comentarios ??
+          (Array.isArray(data.comentarios) ? data.comentarios.length : 0);
+        const parsed = Number(raw);
+        setTotal(Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          console.error(`Error cargando comentarios para poema ${poemaId}:`, err);
+        }
+      });
+
+    return () => controller.abort();
+  }, [poemaId, tieneInicial, valorInicial]);
+
+  if (!poemaId) return null;
+
+  const hasComentarios = total > 0;
+
+  return (
+    <Tooltip
+      title={total === 1 ? '1 comentario' : `${total} comentarios`}
+      arrow
+      enterDelay={120}
+      leaveDelay={100}
+      slotProps={{
+        popper: {
+          sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
+        },
+      }}
+    >
+      <button
+        type="button"
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          dispatch(setPreserveOpenOnNavigation(false));
+          dispatch(setOpen(false));
+          router.push(`/poema/${poemaId}#comentarios`);
+        }}
+        aria-label={total === 1 ? '1 comentario' : `${total} comentarios`}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium select-none shrink-0 cursor-pointer transition ${
+          hasComentarios
+            ? 'bg-gold/15 text-onyx border border-gold/40 hover:bg-gold/25'
+            : 'text-gray-500 border border-black/10 hover:bg-black/5'
+        }`}
+      >
+        <i
+          className={`${
+            hasComentarios ? 'ph-fill text-gold' : 'ph text-gray-500'
+          } ph-chat-circle text-sm shrink-0`}
+          aria-hidden="true"
+        />
+        <span className="tabular-nums font-semibold">{total}</span>
+      </button>
+    </Tooltip>
+  );
+}
 
 function normalizeTemas(temas) {
   return [...(Array.isArray(temas) ? temas : [])]
@@ -720,7 +812,19 @@ export default function CustomSearchDropdown() {
                             ))
                           : null}
                       </Box>
-
+                      <span onClick={(e) => e.stopPropagation()}>
+  <BtnComment
+    poemaId={option.poema_id}
+    count={option?.total_comentarios ?? option?.comentarios_count}
+    href={`/poema/${option.poema_id}#comentarios`}
+    className="px-2 py-0.5 rounded-full text-xs"
+    onNavigate={() => {
+      dispatch(setPreserveOpenOnNavigation(false));
+      closeDropdown();
+      inputRef.current?.blur();
+    }}
+  />
+</span>
                       <Box
                         sx={{
                           display: 'flex',

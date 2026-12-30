@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import PoemChips from "@/components/PoemChips";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
+import BtnComment from '@/components/Btn/BtnComment/BtnComment'
 import { Tooltip, Button } from "@mui/material";
 import LikeButton from "./Btn/BtnLike/BtnLike";
 import { useSession } from "next-auth/react";
@@ -168,9 +169,8 @@ export default function TarjetaPoema({ poema, nocache = false }) {
           initialCount={Number(poema?.total_likes) || 0}
           showLabel={false}
         />
-        <Button size="small" sx={{ minWidth: "auto" }}>
-          <i className="ph ph-chat-circle text-lg" />
-        </Button>
+        <BtnComment poemaId={poemaId}/>
+         
       </footer>
     </li>
   );

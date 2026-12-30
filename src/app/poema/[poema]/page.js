@@ -278,14 +278,14 @@ export default async function PagePoem(props) {
 
       <PoemChips temas={poema.poema?.temas_clave} />
       <header
-        className="flex flex-col items-center justify-center my-0 md:my-4 px-4 py-2 sticky top-0 z-50 bg-white"
+        className="w-full max-w-full min-w-0 overflow-x-clip flex flex-col items-center justify-center my-0 md:my-4 px-4 py-2 sticky top-0 z-50 bg-white"
         style={{ top: "var(--height-header)" }}
       >
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-3 min-w-0 max-w-full flex-col">
             <h1
               title={poema.poema.titulo}
-              className="text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[3px] leading-snug m-0 min-w-0 break-words line-clamp-4 sm:line-clamp-none"
+              className="w-full max-w-full min-w-0 text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[2px] leading-snug m-0 break-words line-clamp-4 sm:line-clamp-none px-2"
             >
               {poema.poema.titulo}
             </h1>

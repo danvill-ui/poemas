@@ -236,13 +236,12 @@ export default async function PagePoem(props) {
       </h2>
 
       {/* Contenedor adaptado con scroll horizontal en móvil y grid en escritorio */}
-      <div className="container mx-auto px-4 my-4">
-        <ul className="flex sm:grid overflow-x-auto sm:overflow-x-visible snap-x snap-mandatory sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4 sm:pb-0 scrollbar-thin mb-4">
+        <ol className="container mx-auto mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {listPoemas.map((el) => (
             <TarjetaPoema key={el.id} poema={el} />
           ))}
-        </ul>
-      </div>
+        </ol>
+    
     </>
   );
 }
