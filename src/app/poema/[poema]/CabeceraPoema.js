@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
-import LikeButton from '@/components/Btn/BtnLike/BtnLike'
+import LikeButton from "@/components/Btn/BtnLike/BtnLike";
 
 export default function CabeceraPoema({
   poema,
@@ -14,6 +15,7 @@ export default function CabeceraPoema({
   onRequireAuth,
   onLikeChange,
 }) {
+  const pathname = usePathname();
   const { data: session, status } = useSession();
   const [openMenu, setOpenMenu] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -27,6 +29,8 @@ export default function CabeceraPoema({
 
   useEffect(() => {
     setLikesCount(initialCount);
+    setOpenMenu(false);
+    setCopiado(false);
   }, [poemaId, initialCount]);
 
   const effectiveUserId = userId ?? session?.user?.id ?? null;
@@ -34,14 +38,23 @@ export default function CabeceraPoema({
     status === "authenticated" ||
     (Number.isInteger(Number(effectiveUserId)) && Number(effectiveUserId) > 0);
 
-  const url = typeof window !== "undefined" ? window.location.href : "";
+  const getShareUrl = () => {
+    if (typeof window === "undefined") {
+      return poemaId ? `/poema/${poemaId}` : "";
+    }
+    const currentPath = pathname || window.location.pathname || (poemaId ? `/poema/${poemaId}` : "");
+    return `${window.location.origin}${currentPath}`;
+  };
+
+  const url = getShareUrl();
   const titulo = poemaData?.titulo || "Poema en Orfeo";
   const textoCompartir = `${titulo} — Orfeo`;
 
   const compartirNativo = async () => {
+    const shareUrl = getShareUrl();
     if (navigator.share) {
       try {
-        await navigator.share({ title: titulo, text: textoCompartir, url });
+        await navigator.share({ title: titulo, text: textoCompartir, url: shareUrl });
         return;
       } catch (err) {
         if (err?.name === "AbortError") return;
@@ -51,8 +64,9 @@ export default function CabeceraPoema({
   };
 
   const copiarEnlace = async () => {
+    const shareUrl = getShareUrl();
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(shareUrl);
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1800);
     } catch {
