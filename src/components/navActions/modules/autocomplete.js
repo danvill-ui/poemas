@@ -37,13 +37,32 @@ function normalizeTemas(temas) {
     .filter(Boolean)
     .sort();
 }
+function normalizeTemaKey(tema) {
+  return String(tema ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function hasTemaSelected(selectedTemas, tema) {
+  const target = normalizeTemaKey(tema);
+  if (!target) return false;
+  return (Array.isArray(selectedTemas) ? selectedTemas : []).some(
+    (t) => normalizeTemaKey(t) === target
+  );
+}
 
 function buildCriteriaKey(targetQuery, targetTemas) {
   const q = (targetQuery ?? '').trim().toLowerCase();
-  const temasKey = normalizeTemas(targetTemas).join(',');
+  const temasKey = [...(Array.isArray(targetTemas) ? targetTemas : [])]
+    .map(normalizeTemaKey)
+    .filter(Boolean)
+    .sort()
+    .join(',');
   return `${q}|${temasKey}`;
 }
-
 function TemaChip({ tema, index, isSelected, onToggle }) {
   const iconClass = useTermIcon(tema);
 
@@ -306,23 +325,25 @@ export default function CustomSearchDropdown() {
     startFetch,
   ]);
 
-  const handleChipClick = (e, el) => {
-    e.stopPropagation();
-    e.preventDefault();
+const handleChipClick = (e, el) => {
+  e.stopPropagation();
+  e.preventDefault();
 
-    abortQuerySearch();
+  abortQuerySearch();
 
-    const nuevosTemas = selectedTemas.includes(el)
-      ? selectedTemas.filter((t) => t !== el)
-      : [...selectedTemas, el];
+  const targetKey = normalizeTemaKey(el);
+  const alreadySelected = hasTemaSelected(selectedTemas, el);
+  const nuevosTemas = alreadySelected
+    ? selectedTemas.filter((t) => normalizeTemaKey(t) !== targetKey)
+    : [...selectedTemas, el];
 
-    dispatch(toggleTema(el));
-    dispatch(setPage(1));
-    openDropdown();
-    scrollToTop();
+  dispatch(toggleTema(el));
+  dispatch(setPage(1));
+  openDropdown();
+  scrollToTop();
 
-    startFetch(1, query, nuevosTemas, { isPagination: false });
-  };
+  startFetch(1, query, nuevosTemas, { isPagination: false });
+};
 
   const handleScroll = (e) => {
     const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
@@ -350,6 +371,7 @@ export default function CustomSearchDropdown() {
     if (!sortBy) return 0;
     return (b[sortBy] || 0) - (a[sortBy] || 0);
   });
+
 
   useEffect(() => {
     const handlePointerDownOutside = (event) => {
@@ -688,12 +710,12 @@ export default function CustomSearchDropdown() {
                       {option?.temas_clave?.length
                         ? option.temas_clave.map((el, index) => (
                             <TemaChip
-                              key={`${option.poema_id}-${el}-${index}`}
-                              tema={el}
-                              index={index}
-                              isSelected={selectedTemas.includes(el)}
-                              onToggle={handleChipClick}
-                            />
+  key={`${option.poema_id}-${el}-${index}`}
+  tema={el}
+  index={index}
+  isSelected={hasTemaSelected(selectedTemas, el)}
+  onToggle={handleChipClick}
+/>
                           ))
                         : null}
                     </Box>
