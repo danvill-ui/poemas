@@ -64,7 +64,7 @@ export default function ScorePoemButton({ poemaId, initialScores = null }) {
   }
 
   return (
-    <section className="mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+    <article className="container mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -98,6 +98,6 @@ export default function ScorePoemButton({ poemaId, initialScores = null }) {
           </>
         )}
       </div>
-    </section>
+    </article>
   );
 }

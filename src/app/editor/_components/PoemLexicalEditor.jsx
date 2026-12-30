@@ -19,7 +19,7 @@ import {
   INSERT_LINE_BREAK_COMMAND,
   COMMAND_PRIORITY_HIGH,
 } from 'lexical';
-import { Check, Feather, GitCompare, X } from 'lucide-react';
+import { Check, GitCompare, Tag, X } from 'lucide-react';
 
 import { getPoemMetrics, computeVerseDiff } from '@/utils/poemMetrics';
 import { upsertPoemaEnLista } from '@/lib/store/userSlice';
@@ -31,6 +31,8 @@ import {
 } from '../_lib/poemEditorService';
 
 import WordInfoModal from './WordInfoModal';
+
+const MAX_TAGS = 10;
 
 const poemTheme = {
   paragraph: 'mb-1 leading-relaxed text-slate-800',
@@ -51,6 +53,33 @@ function getApiBaseUrl() {
     process.env.NEXT_PUBLIC_POEMAS_API_URL ||
     FALLBACK_API_URL;
   return String(raw).trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+}
+
+function normalizeTags(input) {
+  const list = Array.isArray(input)
+    ? input
+    : typeof input === 'string'
+    ? input.split(',')
+    : [];
+
+  return Array.from(
+    new Set(
+      list
+        .map((t) =>
+          typeof t === 'string'
+            ? t
+            : t?.nombre ?? t?.tema ?? ''
+        )
+        .map((t) => String(t).trim().toLowerCase())
+        .filter(Boolean)
+    )
+  ).slice(0, MAX_TAGS);
+}
+
+function areTagListsEqual(a = [], b = []) {
+  if (a.length !== b.length) return false;
+  const setA = new Set(a);
+  return b.every((item) => setA.has(item));
 }
 
 async function fetchJsonSafe(url, options = {}) {
@@ -332,8 +361,6 @@ export default function PoemLexicalEditor(props) {
     .toLowerCase();
   const isAdmin = effectiveRole === 'admin';
 
-
-
   const resolvedId = useMemo(
     () => parsePoemId(rawPoemId ?? initialWorkspace?.poem?.id),
     [rawPoemId, initialWorkspace?.poem?.id]
@@ -342,7 +369,12 @@ export default function PoemLexicalEditor(props) {
   const [workspace, setWorkspace] = useState(
     initialWorkspace || {
       isNewDraft: !resolvedId,
-      poem: { id: resolvedId || null, title: 'Poema sin título', estado: 'borrador' },
+      poem: {
+        id: resolvedId || null,
+        title: 'Poema sin título',
+        estado: 'borrador',
+        temas_clave: [],
+      },
       commits: [],
     }
   );
@@ -372,7 +404,7 @@ export default function PoemLexicalEditor(props) {
   // Solo se salta el sistema de versiones cuando es admin y el poema NO es suyo.
   const useAdminDirectEdit = isAdmin && !isOwnPoem;
 
-const commits = useMemo(
+  const commits = useMemo(
     () => workspace.commits || workspace.versions || [],
     [workspace.commits, workspace.versions]
   );
@@ -387,8 +419,14 @@ const commits = useMemo(
     ? workspace.poem?.contenido ?? workspace.poem?.texto ?? getVersionText(selectedVersion)
     : getVersionText(selectedVersion);
   const baseTitle = workspace.poem?.title || workspace.poem?.titulo || 'Poema sin título';
+  const baseTags = useMemo(
+    () => normalizeTags(workspace.poem?.temas_clave ?? workspace.poem?.temas ?? []),
+    [workspace.poem?.temas_clave, workspace.poem?.temas]
+  );
 
   const [title, setTitle] = useState(baseTitle);
+  const [tags, setTags] = useState(baseTags);
+  const [tagInput, setTagInput] = useState('');
   const [draft, setDraft] = useState({
     plainText: baseText,
     editorStateJSON: selectedVersion?.editor_state
@@ -420,6 +458,32 @@ const commits = useMemo(
   }, []);
 
   useEffect(() => () => clearTimeout(noticeTimeoutRef.current), []);
+
+  const addTagsFromText = useCallback((rawValue) => {
+    const candidates = normalizeTags(rawValue);
+    if (!candidates.length) return;
+
+    setTags((prev) => {
+      const merged = Array.from(new Set([...prev, ...candidates])).slice(0, MAX_TAGS);
+      return merged;
+    });
+  }, []);
+
+  const handleTagKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      if (tagInput.trim()) {
+        addTagsFromText(tagInput);
+        setTagInput('');
+      }
+    } else if (e.key === 'Backspace' && !tagInput && tags.length > 0) {
+      setTags((prev) => prev.slice(0, -1));
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove) => {
+    setTags((prev) => prev.filter((t) => t !== tagToRemove));
+  };
 
   const handleWordClick = useCallback(async (rawWord) => {
     const palabra = String(rawWord || '')
@@ -493,9 +557,12 @@ const commits = useMemo(
         const initialText = directMode
           ? data.poem?.contenido ?? data.poem?.texto ?? getVersionText(first)
           : getVersionText(first);
+        const loadedTags = normalizeTags(data.poem?.temas_clave ?? data.poem?.temas ?? []);
 
         setWorkspace({ ...data, commits: list });
         setTitle(data.poem?.title || data.poem?.titulo || 'Poema sin título');
+        setTags(loadedTags);
+        setTagInput('');
         setSelectedCommitId(first?.id ? String(first.id) : '');
         setDraft({
           plainText: initialText,
@@ -527,11 +594,12 @@ const commits = useMemo(
     const titleChanged = hasPoemInDb
       ? title.trim() !== baseTitle.trim()
       : title.trim() !== '' && title.trim() !== 'Poema sin título';
+    const tagsChanged = !areTagListsEqual(tags, baseTags);
 
     return hasPoemInDb
-      ? textChanged || titleChanged
-      : draft.plainText.trim().length > 0 || titleChanged;
-  }, [draft.plainText, baseText, title, baseTitle, hasPoemInDb]);
+      ? textChanged || titleChanged || tagsChanged
+      : draft.plainText.trim().length > 0 || titleChanged || tags.length > 0;
+  }, [draft.plainText, baseText, title, baseTitle, hasPoemInDb, tags, baseTags]);
 
   const handleTextAndStateChange = useCallback((nextState) => {
     setDraft(nextState);
@@ -553,9 +621,19 @@ const commits = useMemo(
     }
   };
 
+  const getFinalTagsForSubmit = useCallback(() => {
+    if (!tagInput.trim()) return tags;
+    const merged = Array.from(new Set([...tags, ...normalizeTags(tagInput)])).slice(0, MAX_TAGS);
+    setTags(merged);
+    setTagInput('');
+    return merged;
+  }, [tags, tagInput]);
+
   const handlePublish = async () => {
     if (!currentPoemId || !effectiveUserId || isSaving) return;
     if (!useAdminDirectEdit && !selectedCommitId) return;
+
+    const tagsToSend = getFinalTagsForSubmit();
 
     setIsSaving(true);
     try {
@@ -567,6 +645,8 @@ const commits = useMemo(
             titulo: title,
             contenido: draft.plainText,
             editorStateJSON: draft.editorStateJSON,
+            temas: tagsToSend,
+            temas_clave: tagsToSend,
           })
         : await publicarVersionPoemaService({
             userId: effectiveUserId,
@@ -580,6 +660,9 @@ const commits = useMemo(
       const nextEstado = published.estado ?? 'publicado';
       const nextPoemId = published.poemId ?? currentPoemId;
       const nextTitle = published.titulo ?? title;
+      const nextTags = normalizeTags(
+        published.temas_clave ?? published.temas ?? tagsToSend
+      );
 
       setWorkspace((prev) => ({
         ...prev,
@@ -590,6 +673,7 @@ const commits = useMemo(
           titulo: nextTitle,
           contenido: useAdminDirectEdit ? draft.plainText : prev.poem?.contenido,
           estado: nextEstado,
+          temas_clave: nextTags,
           version_publicada_id: useAdminDirectEdit
             ? prev.poem?.version_publicada_id
             : (published.versionPublicada?.id ?? selectedCommitId),
@@ -597,6 +681,7 @@ const commits = useMemo(
       }));
 
       setTitle(nextTitle);
+      setTags(nextTags);
       dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
       notify(useAdminDirectEdit ? 'Poema guardado y publicado' : 'Versión publicada');
     } catch (err) {
@@ -608,10 +693,12 @@ const commits = useMemo(
   };
 
   const handleSave = async () => {
-    if (!hasChanges || !effectiveUserId || isSaving) {
+    if ((!hasChanges && !tagInput.trim()) || !effectiveUserId || isSaving) {
       if (!effectiveUserId) notify('Inicia sesión para guardar tu poema.');
       return;
     }
+
+    const tagsToSend = getFinalTagsForSubmit();
 
     setIsSaving(true);
     try {
@@ -622,6 +709,8 @@ const commits = useMemo(
         titulo: title,
         contenido: draft.plainText,
         editorStateJSON: draft.editorStateJSON,
+        temas: tagsToSend,
+        temas_clave: tagsToSend,
         ...(useAdminDirectEdit ? { modoDirecto: true, sinVersiones: true } : {}),
       });
 
@@ -630,6 +719,7 @@ const commits = useMemo(
       const nextPoemId = saved.poemId ?? saved.poemaId ?? currentPoemId;
       const nextTitle = saved.titulo ?? title;
       const nextEstado = saved.estado ?? workspace.poem?.estado ?? 'borrador';
+      const nextTags = normalizeTags(saved.temas_clave ?? saved.temas ?? tagsToSend);
 
       if (useAdminDirectEdit) {
         setWorkspace((prev) => ({
@@ -642,10 +732,12 @@ const commits = useMemo(
             titulo: nextTitle,
             contenido: draft.plainText,
             estado: nextEstado,
+            temas_clave: nextTags,
           },
           commits: [],
         }));
         setTitle(nextTitle);
+        setTags(nextTags);
         setSelectedCommitId('');
         setDraft((prev) => ({
           plainText: draft.plainText,
@@ -688,11 +780,13 @@ const commits = useMemo(
           title: nextTitle,
           contenido: syncedText,
           estado: nextEstado,
+          temas_clave: nextTags,
         },
         commits: nextCommits,
       }));
 
       setTitle(nextTitle);
+      setTags(nextTags);
       setSelectedCommitId(String(nextCommits[0].id));
       setDraft((prev) => ({ ...prev, plainText: syncedText }));
       setCompareTargetCommit(null);
@@ -722,21 +816,20 @@ const commits = useMemo(
   );
 
   const poemAuthorLabel =
-  workspace.poem?.autor_nombre ||
-  workspace.poem?.autor?.nombre ||
-  workspace.poem?.nombre_autor ||
-  null;
+    workspace.poem?.autor_nombre ||
+    workspace.poem?.autor?.nombre ||
+    workspace.poem?.nombre_autor ||
+    null;
 
-  console.log(workspace)
-const authorLabel = workspace.isNewDraft
-  ? poeta?.nombre || sessionUser?.name || user?.name || null
-  : poemAuthorLabel;
+  const authorLabel = workspace.isNewDraft
+    ? poeta?.nombre || sessionUser?.name || user?.name || null
+    : poemAuthorLabel;
+
   return (
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-6 flex flex-col gap-4">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-3 sm:px-5 py-3 bg-primary-20 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-
             <div className="min-w-0 flex-1">
               <input
                 type="text"
@@ -816,13 +909,60 @@ const authorLabel = workspace.isNewDraft
             <button
               type="button"
               onClick={handleSave}
-              disabled={!hasChanges || !effectiveUserId || isSaving}
+              disabled={(!hasChanges && !tagInput.trim()) || !effectiveUserId || isSaving}
               className="flex-1 sm:flex-initial min-h-[42px] px-4 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center gap-1.5 transition-colors touch-manipulation"
             >
               <Check size={14} />
               {isSaving ? 'Guardando...' : 'Guardar'}
             </button>
           </div>
+        </div>
+
+        {/* Barra de tags / temas */}
+        <div className="px-3 sm:px-5 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 mr-1">
+            <Tag size={13} className="text-amber-600" />
+            Tags:
+          </span>
+
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-900 border border-amber-200"
+            >
+              {tag}
+              <button
+                type="button"
+                onClick={() => handleRemoveTag(tag)}
+                aria-label={`Quitar tag ${tag}`}
+                className="text-amber-700 hover:text-amber-950 focus:outline-none"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+
+          {tags.length < MAX_TAGS && (
+            <input
+              type="text"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onKeyDown={handleTagKeyDown}
+              onBlur={() => {
+                if (tagInput.trim()) {
+                  addTagsFromText(tagInput);
+                  setTagInput('');
+                }
+              }}
+              placeholder={tags.length === 0 ? 'Añade temas (Enter o coma)...' : 'Añadir tag...'}
+              aria-label="Añadir tag o tema"
+              className="min-w-[170px] flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 py-1 focus:outline-none"
+            />
+          )}
+
+          <span className="text-[11px] text-slate-400 ml-auto">
+            {tags.length}/{MAX_TAGS}
+          </span>
         </div>
 
         <div className="px-3 sm:px-5 py-2 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
@@ -833,12 +973,12 @@ const authorLabel = workspace.isNewDraft
 
           <div className="flex items-center gap-2">
             {statusNotice && <span className="text-emerald-700 font-medium">{statusNotice}</span>}
-            <span className={hasChanges ? 'text-amber-700 font-medium' : 'text-emerald-700'}>
+            <span className={hasChanges || tagInput.trim() ? 'text-amber-700 font-medium' : 'text-emerald-700'}>
               {!effectiveUserId
                 ? 'Sesión no detectada'
                 : !hasPoemInDb
                 ? 'Borrador nuevo'
-                : hasChanges
+                : hasChanges || tagInput.trim()
                 ? useAdminDirectEdit
                   ? 'Cambios sin guardar (edición directa)'
                   : 'Cambios sin guardar'
