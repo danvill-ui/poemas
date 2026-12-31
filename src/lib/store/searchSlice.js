@@ -163,6 +163,17 @@ const searchSlice = createSlice({
         state.open = true;
         state.activeBtn = btnId;
       }
+    },adjustTotalComments: (state, action) => {
+      const { poema_id, delta } = action.payload || {};
+    
+      if (delta !== 1 && delta !== -1) return;
+
+      console.log('opotions',state.options)
+      const option = state.options.find((item) => item && item.poema_id === poema_id);
+      if (!option) return;
+
+      const current = Number(option.total_comentarios ?? 0);
+      option.total_comentarios = Math.max(0, current + delta);
     },
   },
   extraReducers: (builder) => {
@@ -216,6 +227,7 @@ export const {
   setSortBy,
   clearSearch,
   setActivePanel,
+  adjustTotalComments
 } = searchSlice.actions;
 
 export default searchSlice.reducer;

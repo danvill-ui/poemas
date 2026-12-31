@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import CabeceraPoema from "./CabeceraPoema";
 import Image from "next/image";
+import { PoemProvider } from "./PoemProvider";
 
 const BASE_URL = (
   process.env.ORFEOURL ||
@@ -267,10 +268,18 @@ export default async function PagePoem(props) {
     slug: params.poema,
   });
 
-  console.log('poema =',poema)
+  const puedeEditar = esAutorDelPoema || esAdmin;
 
   return (
-    <>
+    <PoemProvider
+      poema={poema}
+      poeta={poeta}
+      relacionados={relacionados}
+      color={color}
+      puedeEditar={puedeEditar}
+      usuario={session?.user ?? null}
+      slug={params.poema}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: schemaPoema }}
@@ -292,7 +301,7 @@ export default async function PagePoem(props) {
             <CabeceraPoema
               poema={poema}
               color={color}
-              puedeEditar={esAutorDelPoema || esAdmin}
+              puedeEditar={puedeEditar}
             />
           </div>
         </div>
@@ -326,9 +335,9 @@ export default async function PagePoem(props) {
       <ContentPoem
         poema={poema}
         relacionados={relacionados}
-        puedeEditar={esAutorDelPoema || esAdmin}
+        puedeEditar={puedeEditar}
         usuario={session?.user}
       />
-    </>
+    </PoemProvider>
   );
 }

@@ -44,7 +44,6 @@ export default function Poema({
   const [poemaActual, setPoemaActual] = useState(poemaInicial);
   const [usuarioStorage, setUsuarioStorage] = useState(null);
 
-  console.log('jardemorlar',poema?.poema?.total_likes)
 
   
   useEffect(() => {
@@ -123,7 +122,7 @@ if (el) {
           <Estrofa key={index} estrofa={est.versos} className="estrofa" />
         ))}
       </section>
- <section className={"my-4 py-6 bg-white shadow-[0_-6px_16px_-6px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.08)]"}>
+ <section className={"my-4 py-6  shadow-[0_-6px_16px_-6px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.08)] bg-gold/10"}>
         <div className={' container'}>
           <ComentariosPoema
   poemaId={poemaVisible.id}

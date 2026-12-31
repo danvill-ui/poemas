@@ -26,11 +26,12 @@ import {
   fetchPoemas,
 } from "@/lib/store/searchSlice";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
-import BtnComment from '@/components/Btn/BtnComment/BtnComment'
+import BtnComment from '@/components/Btn/BtnComment/BtnComment';
 
 const API_BASE = process.env.NEXT_PUBLIC_ORFEOAPI_URL;
 
 const DEBOUNCE_MS = 450;
+
 function ComentariosBadgeFila({ poemaId, totalInicial }) {
   const tieneInicial = totalInicial !== undefined && totalInicial !== null;
   const parsedInicial = Number(totalInicial);
@@ -758,9 +759,10 @@ export default function CustomSearchDropdown() {
                       }}
                       sx={{
                         display: 'flex',
-                        alignItems: 'center',
+                        flexDirection: { xs: 'column', md: 'row' },
+                        alignItems: { xs: 'stretch', md: 'center' },
                         justifyContent: 'space-between',
-                        gap: 2,
+                        gap: { xs: 1.5, md: 2 },
                         padding: '12px 16px',
                         borderBottom: '1px solid #e0e0e0',
                         cursor: 'pointer',
@@ -768,6 +770,7 @@ export default function CustomSearchDropdown() {
                         '&:hover': { backgroundColor: '#f8f6f0' },
                       }}
                     >
+                      {/* Línea 1 en móvil / bloque principal en desktop */}
                       <Box
                         sx={{
                           display: 'flex',
@@ -782,7 +785,7 @@ export default function CustomSearchDropdown() {
                           alt={option.autor_nombre}
                           sx={{ width: 40, height: 40, flexShrink: 0 }}
                         />
-                        <Box sx={{ minWidth: 0 }}>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
                           <Typography variant="body1" className="font-serif truncate font-medium">
                             {option.titulo_poema}
                           </Typography>
@@ -796,6 +799,7 @@ export default function CustomSearchDropdown() {
                         </Box>
                       </Box>
 
+                      {/* Temas en desktop */}
                       <Box
                         className="hidden md:flex items-center justify-end gap-1.5 flex-wrap max-w-[38%]"
                         onClick={(e) => e.stopPropagation()}
@@ -812,28 +816,32 @@ export default function CustomSearchDropdown() {
                             ))
                           : null}
                       </Box>
-                      <span onClick={(e) => e.stopPropagation()}>
-  <BtnComment
-    poemaId={option.poema_id}
-    count={option?.total_comentarios ?? option?.comentarios_count}
-    href={`/poema/${option.poema_id}#comentarios`}
-    className="px-2 py-0.5 rounded-full text-xs"
-    onNavigate={() => {
-      dispatch(setPreserveOpenOnNavigation(false));
-      closeDropdown();
-      inputRef.current?.blur();
-    }}
-  />
-</span>
+
+                      {/* Línea 2 en móvil / acciones en desktop */}
                       <Box
                         sx={{
                           display: 'flex',
                           alignItems: 'center',
+                          justifyContent: { xs: 'flex-end', md: 'flex-start' },
                           gap: 1.5,
                           flexShrink: 0,
                         }}
                         onClick={(e) => e.stopPropagation()}
                       >
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <BtnComment
+                            poemaId={option.poema_id}
+                            count={option?.total_comentarios ?? option?.comentarios_count}
+                            href={`/poema/${option.poema_id}#comentarios`}
+                            className="px-2 py-0.5 rounded-full text-xs"
+                            onNavigate={() => {
+                              dispatch(setPreserveOpenOnNavigation(false));
+                              closeDropdown();
+                              inputRef.current?.blur();
+                            }}
+                          />
+                        </span>
+
                         <Tooltip
                           title={totalLikes === 1 ? '1 me gusta' : `${totalLikes} me gusta`}
                           arrow

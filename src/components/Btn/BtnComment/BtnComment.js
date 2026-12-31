@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 const FALLBACK_API_URL = 'https://apipoemas.onrender.com';
-const SCROLL_OFFSET_PX = -800; // negativo => sube 500px por encima del elemento
+const SCROLL_OFFSET_PX = -800; // negativo => sube por encima del elemento
 
 function getApiBaseUrl() {
   const raw =
@@ -38,8 +38,16 @@ export default function BotonComentarios({
   fetchOnMount = true,
   showLabel = false,
   className = '',
+  totalComments = null,
   onNavigate,
 }) {
+  const parsedProviderTotal = Number(totalComments);
+  const hasProviderTotal =
+    totalComments !== undefined &&
+    totalComments !== null &&
+    Number.isFinite(parsedProviderTotal);
+  const providerTotal = hasProviderTotal ? Math.max(0, parsedProviderTotal) : 0;
+
   const hasExplicitCount = count !== undefined && count !== null;
   const parsedExplicit = Number(count);
   const initialCount =
@@ -47,9 +55,15 @@ export default function BotonComentarios({
       ? Math.max(0, parsedExplicit)
       : 0;
 
-  const [total, setTotal] = useState(initialCount);
+  const [total, setTotal] = useState(
+    hasProviderTotal ? providerTotal : initialCount
+  );
 
   useEffect(() => {
+    if (hasProviderTotal) {
+      setTotal(providerTotal);
+      return;
+    }
     if (hasExplicitCount) {
       setTotal(initialCount);
       return;
@@ -83,10 +97,18 @@ export default function BotonComentarios({
       });
 
     return () => controller.abort();
-  }, [poemaId, hasExplicitCount, initialCount, fetchOnMount]);
+  }, [
+    poemaId,
+    hasProviderTotal,
+    providerTotal,
+    hasExplicitCount,
+    initialCount,
+    fetchOnMount,
+  ]);
 
   if (!poemaId) return null;
 
+  const displayedTotal = hasProviderTotal ? providerTotal : total;
   const targetHref = href || `/poema/${poemaId}#comentarios`;
 
   const handleClick = (e) => {
@@ -120,12 +142,12 @@ export default function BotonComentarios({
       onMouseDown={(e) => {
         e.stopPropagation();
       }}
-      aria-label={`Comentarios (${total})`}
+      aria-label={`Comentarios (${displayedTotal})`}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/10 text-xs font-medium text-onyx hover:bg-black/5 transition ${className}`}
     >
       <i className="ph ph-chat-circle text-base" aria-hidden="true" />
       {showLabel && <span>Comentarios</span>}
-      <span className="tabular-nums font-semibold">{total}</span>
+      <span className="tabular-nums font-semibold">{displayedTotal}</span>
     </Link>
   );
 }

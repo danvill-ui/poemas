@@ -7,6 +7,7 @@ import Link from "next/link";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
 import LikeButton from "@/components/Btn/BtnLike/BtnLike";
 import BtnComment from "@/components/Btn/BtnComment/BtnComment";
+import { usePoemOptional } from "./PoemProvider";
 
 export default function CabeceraPoema({
   poema,
@@ -21,8 +22,20 @@ export default function CabeceraPoema({
   const [openMenu, setOpenMenu] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
-  const poemaData = poema?.poema ?? {};
+  const poemCtx = usePoemOptional();
+  const poemaEfectivo = poemCtx?.poema ?? poema;
+  const poemaData = poemaEfectivo?.poema ?? {};
   const poemaId = poemaData?.id;
+  const total =poemCtx?.totalComentarios
+
+  console.log('titak',poemCtx )
+  const fallbackComments =
+    poemaData?.total_comentarios ??
+    poemaData?.comentarios_count ??
+    poemaEfectivo?.totalComments ??
+    0;
+  const totalComentarios = poemCtx?.totalComentarios ?? fallbackComments;
+
   const initialLiked = Boolean(poemaData?.liked_by_user);
   const initialCount = Number(poemaData?.total_likes) || 0;
 
@@ -57,12 +70,12 @@ export default function CabeceraPoema({
   const autorNombre =
     poemaData?.autor?.nombre ??
     poemaData?.autor_nombre ??
-    poema?.autor_nombre ??
+    poemaEfectivo?.autor_nombre ??
     null;
   const autorImagen =
     poemaData?.autor?.imagen_url ??
     poemaData?.autor_imagen ??
-    poema?.autor_imagen ??
+    poemaEfectivo?.autor_imagen ??
     null;
 
   const compartirNativo = async () => {
@@ -122,6 +135,8 @@ export default function CabeceraPoema({
     }
     onLikeChange?.({ liked, total_likes });
   };
+
+
 
   return (
     <div
@@ -201,8 +216,10 @@ export default function CabeceraPoema({
               count={poemaData?.total_comentarios ?? poemaData?.comentarios_count}
               fetchOnMount={
                 poemaData?.total_comentarios === undefined &&
-                poemaData?.comentarios_count === undefined
+                poemaData?.comentarios_count === undefined &&
+                poemCtx?.totalComentarios === undefined
               }
+              totalComments={totalComentarios}
               showLabel={false}
               className="px-2.5 py-1.5"
             />

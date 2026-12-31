@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MessageSquare, Reply, Pencil, Trash2, Send, X, Check } from 'lucide-react';
+import { useDispatch } from 'react-redux';
+import { adjustTotalComments } from '@/lib/store/searchSlice';
+import { usePoem } from '@/app/poema/[poema]/PoemProvider';
+import { usePoemOptional } from '@/app/poema/[poema]/PoemProvider';
 
 const FALLBACK_API_URL = 'https://apipoemas.onrender.com';
 
@@ -81,6 +85,9 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
   const [editandoId, setEditandoId] = useState(null);
   const [textoEdicion, setTextoEdicion] = useState('');
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const dispatch = useDispatch()
+  const poemCtx = usePoemOptional();
+  const adjustPoemComments = poemCtx?.adjustTotalComentarios;
 
   const apiBase = useMemo(() => getApiBaseUrl(), []);
   const usuarioId = Number(usuario?.id ?? usuario?.userId ?? 0) || null;
@@ -150,6 +157,7 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
     }
 
     const creado = res.data?.comentario;
+    console.log('creado =',creado)
     if (creado) {
       setComentarios((prev) => [
         ...prev,
@@ -158,6 +166,8 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
           autor_nombre: creado.autor_nombre || usuario?.nombre || usuario?.name || 'Tú',
         },
       ]);
+      dispatch(adjustTotalComments({ poema_id: poemaId, delta: 1 }))
+      adjustPoemComments?.(1);
     } else {
       await cargarComentarios();
     }
@@ -242,6 +252,21 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
       return;
     }
 
+    const borradosCount = comentarios.filter(
+      (c) => c.id === comentarioId || c.padre_id === comentarioId
+    ).length;
+
+    setComentarios((prev) =>
+      prev.filter((c) => c.id !== comentarioId && c.padre_id !== comentarioId)
+    );
+
+    if (borradosCount > 0) {
+      const idNum = Number(poemaId) || poemaId;
+      for (let i = 0; i < borradosCount; i += 1) {
+        dispatch(adjustTotalComments({ poema_id: idNum, delta: -1 }));
+      }
+      adjustPoemComments?.(-borradosCount);
+    }
     setComentarios((prev) =>
       prev.filter((c) => c.id !== comentarioId && c.padre_id !== comentarioId)
     );
