@@ -33,14 +33,21 @@ export default function LikeButton({
   const [liked, setLiked] = useState(Boolean(initialLiked));
   const [count, setCount] = useState(Number(initialCount) || 0);
   const [loading, setLoading] = useState(false);
-  const dispatch=useDispatch();
+  const dispatch = useDispatch();
 
   const effectiveUserId = userId ?? session?.user?.id ?? null;
 
+  // Solo resincroniza al cambiar de poema; el estado de like/count vive en el toggle y en onChange
   useEffect(() => {
     setLiked(Boolean(initialLiked));
     setCount(Number(initialCount) || 0);
-  }, [poemaId, initialLiked, initialCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poemaId]);
+
+  // Si el padre actualiza explícitamente initialLiked desde fuera (p. ej. tras cargar sesión)
+  useEffect(() => {
+    setLiked(Boolean(initialLiked));
+  }, [initialLiked]);
 
   const handleClick = async (e) => {
     e.preventDefault();
@@ -69,6 +76,7 @@ export default function LikeButton({
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ userId: numericUserId }),
       });
 
@@ -77,15 +85,21 @@ export default function LikeButton({
       }
 
       const data = await res.json();
-      const confirmedLiked = Boolean(data?.liked);
+      const confirmedLiked =
+        typeof data?.liked === 'boolean' ? data.liked : nextLiked;
       const confirmedCount =
-        typeof data?.total_likes === 'number' ? data.total_likes : nextCount;
+        typeof data?.total_likes === 'number'
+          ? data.total_likes
+          : Number.isFinite(Number(data?.total_likes))
+            ? Number(data.total_likes)
+            : nextCount;
 
       setLiked(confirmedLiked);
       setCount(confirmedCount);
       onChange?.({ liked: confirmedLiked, total_likes: confirmedCount });
+
       const delta = confirmedCount - prevCount;
-      if (delta === 1 || delta === -1) {
+      if (delta !== 0) {
         dispatch(
           adjustTotalLikes({
             poema_id: poemaId,
@@ -119,17 +133,21 @@ export default function LikeButton({
         borderRadius: '8px',
         gap: 0.75,
         whiteSpace: 'nowrap',
+        border: '1px solid',
+        borderColor: liked ? 'var(--color-gold, #c59b27)' : 'rgba(0,0,0,0.12)',
+        backgroundColor: liked ? 'rgba(197, 155, 39, 0.16)' : 'transparent',
+        color: 'var(--color-onyx, #111)',
+        '&:hover': {
+          backgroundColor: liked
+            ? 'rgba(197, 155, 39, 0.24)'
+            : 'rgba(0,0,0,0.05)',
+        },
       }}
-      className={`inline-flex items-center gap-1.5 rounded-lg border text-xs font-medium transition select-none whitespace-nowrap shrink-0 ${
-        liked
-          ? 'border-gold bg-gold/15 text-onyx'
-          : 'border-black/10 text-onyx hover:bg-black/5'
-      } ${className}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-medium transition select-none shrink-0 ${className}`}
     >
       <i
-        className={`${liked ? 'ph-fill' : 'ph'} ph-thumbs-up text-base shrink-0 ${
-          liked ? 'text-gold' : ''
-        }`}
+        className={`${liked ? 'ph-fill' : 'ph'} ph-thumbs-up text-base shrink-0`}
+        style={{ color: liked ? 'var(--color-gold, #c59b27)' : 'currentColor' }}
       />
       {showLabel && <span>Me gusta</span>}
       <span className="tabular-nums font-semibold shrink-0">{count}</span>
