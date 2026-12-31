@@ -14,6 +14,7 @@ export const HITOS_VITALES = [
   'guerra',
   'naturaleza',
   'viaje',
+  'vida',
   'religión',
 ];
 
