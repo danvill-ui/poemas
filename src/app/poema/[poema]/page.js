@@ -229,8 +229,10 @@ export async function generateMetadata(props) {
 
 export default async function PagePoem(props) {
   const params = await props.params;
+    const session = await getServerSession(authOptions);
+  const currentUserId = session?.user?.id ?? null;
   const poemaId = params.poema.split("-")[params.poema.split("-").length - 1];
-  const urlPoema = `${API_BASE}/poema/${poemaId}`;
+  const urlPoema = `${API_BASE}/poema/${poemaId}?userId=${currentUserId}`;
   const urlPoeta = `${API_BASE}/poema/${poemaId}/autor`;
   const urlRelacionados = `${API_BASE}/poema/${poemaId}/relacionados?distance=5`;
 
@@ -245,8 +247,7 @@ export default async function PagePoem(props) {
   const poema = await response.json();
   const poeta = responsePoeta.ok ? await responsePoeta.json() : {};
   const relacionados = responseRelacionado.ok ? await responseRelacionado.json() : [];
-  const session = await getServerSession(authOptions);
-  const currentUserId = session?.user?.id ?? null;
+
 
   const esAutorDelPoema = Boolean(
     currentUserId != null &&

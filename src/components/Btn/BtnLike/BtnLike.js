@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@mui/material';
 import { useSession } from 'next-auth/react';
 import { useDispatch } from 'react-redux';
@@ -36,18 +36,65 @@ export default function LikeButton({
   const dispatch = useDispatch();
 
   const effectiveUserId = userId ?? session?.user?.id ?? null;
+  const numericUserId = Number(effectiveUserId);
+  const hasValidUser = Number.isInteger(numericUserId) && numericUserId > 0;
 
-  // Solo resincroniza al cambiar de poema; el estado de like/count vive en el toggle y en onChange
+  // Evita que un fetch viejo o una prop inicial pisen un toggle reciente
+  const lastFetchedKeyRef = useRef('');
+  const userToggledKeyRef = useRef('');
+
+  // Sincroniza contador al cambiar de poema o prop inicial
   useEffect(() => {
-    setLiked(Boolean(initialLiked));
     setCount(Number(initialCount) || 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poemaId]);
+  }, [poemaId, initialCount]);
 
-  // Si el padre actualiza explícitamente initialLiked desde fuera (p. ej. tras cargar sesión)
+  // Estado inicial de `liked`: una sola sincronización por (poemaId, userId)
   useEffect(() => {
-    setLiked(Boolean(initialLiked));
-  }, [initialLiked]);
+    const key = `${poemaId ?? ''}:${hasValidUser ? numericUserId : 'anon'}`;
+
+    if (!poemaId || !hasValidUser) {
+      setLiked(false);
+      lastFetchedKeyRef.current = '';
+      return;
+    }
+
+    // Si el usuario ya hizo toggle en esta clave y el padre no cambió initialLiked, no pisar
+    if (userToggledKeyRef.current !== key) {
+      setLiked(Boolean(initialLiked));
+    }
+
+    if (lastFetchedKeyRef.current === key) return;
+    lastFetchedKeyRef.current = key;
+
+    let cancelled = false;
+    const apiBase = getApiBaseUrl();
+
+    fetch(`${apiBase}/poema/${poemaId}/like?userId=${numericUserId}`, {
+      credentials: 'include',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const serverLiked =
+          typeof data.liked === 'boolean'
+            ? data.liked
+            : typeof data.liked_by_user === 'boolean'
+              ? data.liked_by_user
+              : null;
+
+        if (serverLiked !== null && userToggledKeyRef.current !== key) {
+          setLiked(serverLiked);
+        }
+        if (typeof data.total_likes === 'number') {
+          setCount(data.total_likes);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [poemaId, numericUserId, hasValidUser, initialLiked]);
 
   const handleClick = async (e) => {
     e.preventDefault();
@@ -55,11 +102,13 @@ export default function LikeButton({
 
     if (!poemaId || loading) return;
 
-    const numericUserId = Number(effectiveUserId);
-    if (!Number.isInteger(numericUserId) || numericUserId <= 0) {
+    if (!hasValidUser) {
       onRequireAuth?.();
       return;
     }
+
+    const key = `${poemaId}:${numericUserId}`;
+    userToggledKeyRef.current = key;
 
     const prevLiked = liked;
     const prevCount = count;
@@ -109,6 +158,7 @@ export default function LikeButton({
         );
       }
     } catch (err) {
+      userToggledKeyRef.current = '';
       setLiked(prevLiked);
       setCount(prevCount);
       console.error('Error al alternar me gusta:', err);
