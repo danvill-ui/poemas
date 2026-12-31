@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { signIn, useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import Image
- from 'next/image';
+import Image from 'next/image';
+
 const API_URL = process.env.NEXT_PUBLIC_ORFEOAPI_URL || 'http://localhost:4000';
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MB
 
@@ -331,7 +331,7 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
   const showAutorLoader = Boolean(userId) && isLoadingAutor;
 
   return (
-    <div className="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+    <div className="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 pb-24 sm:pb-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           {displayAvatarUrl ? (
@@ -447,7 +447,7 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
                   <Image
                     src={displayAvatarUrl}
                     width={60}
-                     height={60}
+                    height={60}
                     alt="Vista previa del avatar"
                     className="w-16 h-16 rounded-full object-cover border border-slate-200 bg-white shrink-0"
                   />
@@ -607,7 +607,7 @@ export function AuthenticatedComponent({ user: userProp, session: sessionProp, c
               <button
                 type="submit"
                 disabled={isBusy}
-                className="py-2 px-4 rounded-lg text-sm font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white transition-colors"
+                className="scroll-mb-24 py-2 px-4 rounded-lg text-sm font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white transition-colors"
               >
                 {isUploadingAvatar
                   ? 'Subiendo avatar...'
@@ -706,8 +706,8 @@ function AuthLoginRegisterForm({ redirectTo = null }) {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-      <Image  width={60} height={60} src="/img/orpheo.svg" alt="Logo" className="mx-auto h-16 w-16 py-2" />
+    <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 pb-24 sm:pb-6">
+      <Image width={60} height={60} src="/img/orpheo.svg" alt="Logo" className="mx-auto h-16 w-16 py-2" />
       <div className="flex gap-2 mb-6 bg-slate-100 p-1 rounded-lg">
         <button
           type="button"
@@ -787,7 +787,7 @@ function AuthLoginRegisterForm({ redirectTo = null }) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-2.5 px-4 rounded-lg text-sm font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white transition-colors"
+          className="scroll-mb-24 w-full py-2.5 px-4 rounded-lg text-sm font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white transition-colors"
         >
           {isSubmitting
             ? mode === 'login'
