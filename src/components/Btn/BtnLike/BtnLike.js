@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '@mui/material';
 import { useSession } from 'next-auth/react';
+import { useDispatch } from 'react-redux';
+import { adjustTotalLikes } from '@/lib/store/searchSlice';
 
 const FALLBACK_API_URL = 'https://apipoemas.onrender.com';
 
@@ -31,6 +33,7 @@ export default function LikeButton({
   const [liked, setLiked] = useState(Boolean(initialLiked));
   const [count, setCount] = useState(Number(initialCount) || 0);
   const [loading, setLoading] = useState(false);
+  const dispatch=useDispatch();
 
   const effectiveUserId = userId ?? session?.user?.id ?? null;
 
@@ -81,6 +84,16 @@ export default function LikeButton({
       setLiked(confirmedLiked);
       setCount(confirmedCount);
       onChange?.({ liked: confirmedLiked, total_likes: confirmedCount });
+      const delta = confirmedCount - prevCount;
+      if (delta === 1 || delta === -1) {
+        dispatch(
+          adjustTotalLikes({
+            poema_id: poemaId,
+            delta,
+            likedByUser: confirmedLiked,
+          })
+        );
+      }
     } catch (err) {
       setLiked(prevLiked);
       setCount(prevCount);

@@ -174,7 +174,26 @@ const searchSlice = createSlice({
 
       const current = Number(option.total_comentarios ?? 0);
       option.total_comentarios = Math.max(0, current + delta);
-    },
+    },adjustTotalLikes: (state, action) => {
+  const { poema_id, delta, likedByUser } = action.payload || {};
+
+  if (delta !== 1 && delta !== -1) return;
+
+  const option = state.options.find((item) => item && item.poema_id === poema_id);
+  if (!option) return;
+
+  const current = Number(option.total_likes ?? 0);
+  const next = Math.max(0, current + delta);
+  option.total_likes = next;
+
+  if (typeof likedByUser === 'boolean') {
+    option.liked_by_user = likedByUser;
+  } else if (delta === 1) {
+    option.liked_by_user = true;
+  } else if (next === 0) {
+    option.liked_by_user = false;
+  }
+},
   },
   extraReducers: (builder) => {
     builder
@@ -227,7 +246,8 @@ export const {
   setSortBy,
   clearSearch,
   setActivePanel,
-  adjustTotalComments
+  adjustTotalComments,
+  adjustTotalLikes
 } = searchSlice.actions;
 
 export default searchSlice.reducer;

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Estrofa from '@/components/_Estrofa';
-import Link from 'next/link';
 import { CircularProgress } from '@mui/material';
 import './_Poema.css';
 import { TarjetaPoemaEmocional } from '@/components/Poema/TarjetaPoemaEmocional';
@@ -45,7 +44,7 @@ export default function Poema({
   const [usuarioStorage, setUsuarioStorage] = useState(null);
 
 
-  
+
   useEffect(() => {
     if (usuarioProp) return;
     let active = true;
@@ -68,19 +67,19 @@ export default function Poema({
   const estrofas = poema?.estrofas;
 
   useEffect(() => {
-  if (!poemaVisible?.id) return;
-  if (window.location.hash !== '#comentarios') return;
+    if (!poemaVisible?.id) return;
+    if (window.location.hash !== '#comentarios') return;
 
-const el = document.getElementById('comentarios');
-if (el) {
-  const headerVar = getComputedStyle(document.documentElement)
-    .getPropertyValue('--height-header')
-    .trim();
-  const headerHeight = parseFloat(headerVar) || 64;
-  const top = el.getBoundingClientRect().top + window.scrollY - headerHeight - 500;
-  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-}
-}, [poemaVisible?.id]);
+    const el = document.getElementById('comentarios');
+    if (el) {
+      const headerVar = getComputedStyle(document.documentElement)
+        .getPropertyValue('--height-header')
+        .trim();
+      const headerHeight = parseFloat(headerVar) || 64;
+      const top = el.getBoundingClientRect().top + window.scrollY - headerHeight - 500;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+  }, [poemaVisible?.id]);
 
   if (!estrofas || !poemaVisible) {
     return (
@@ -90,7 +89,7 @@ if (el) {
     );
   }
 
-  
+
 
   const esAdminUsuario =
     String(usuarioSesion?.rol || '').trim().toLowerCase() === 'admin';
@@ -117,18 +116,18 @@ if (el) {
   return (
     <>
       <section className="text-center mb-9 md:text-center font-sans text-onyx text-2xl p-3">
-       
+
         {estrofas.map((est, index) => (
           <Estrofa key={index} estrofa={est.versos} className="estrofa" />
         ))}
       </section>
- <section className={"my-4 py-6  shadow-[0_-6px_16px_-6px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.08)] bg-gold/10"}>
+      <section className={"my-4 py-6  shadow-[0_-6px_16px_-6px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.08)] bg-gold/10"}>
         <div className={' container'}>
           <ComentariosPoema
-  poemaId={poemaVisible.id}
-  usuario={usuarioSesion}
-  esAdmin={usuarioSesion?.rol === 'admin'}
-/>
+            poemaId={poemaVisible.id}
+            usuario={usuarioSesion}
+            esAdmin={usuarioSesion?.rol === 'admin'}
+          />
         </div>
       </section>
       <section className="container mb-6" id="comentarios">
@@ -143,7 +142,7 @@ if (el) {
           onSaved={handleSaved}
         />
       </section>
-     
+
 
       <section>
         <h2 className="container mt-5 text-bold">
@@ -153,8 +152,8 @@ if (el) {
         <ol className="container mx-auto mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {relacionados
             ? relacionados.map((el, index) => (
-               <TarjetaPoema key={index} poema={el} />
-              ))
+              <TarjetaPoema key={index} poema={el} />
+            ))
             : null}
         </ol>
       </section>

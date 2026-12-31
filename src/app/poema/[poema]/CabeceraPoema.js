@@ -26,7 +26,6 @@ export default function CabeceraPoema({
   const poemaEfectivo = poemCtx?.poema ?? poema;
   const poemaData = poemaEfectivo?.poema ?? {};
   const poemaId = poemaData?.id;
-  const total =poemCtx?.totalComentarios
 
   console.log('titak',poemCtx )
   const fallbackComments =
@@ -140,7 +139,7 @@ export default function CabeceraPoema({
 
   return (
     <div
-      className="relative container mx-auto flex flex-col items-center justify-center gap-2 md:gap-2.5 min-w-0 mb-2 md:mb-3 pb-2.5 md:pb-2 shadow-[0_6px_12px_-8px_rgba(0,0,0,0.22)] md:shadow-none"
+      className="relative container mx-auto flex flex-col items-center justify-center gap-2 md:gap-2.5 min-w-0 mb-2 md:mb-3 pb-2.5 md:pb-2"
       style={color ? { borderBottomColor: color } : undefined}
     >
       {/* Primera línea en móvil y desktop: autor */}
@@ -167,7 +166,7 @@ export default function CabeceraPoema({
             title={`Eco: ${poemaData.eco ?? 0} | Transgresion: ${poemaData.transgresion ?? 0} | Katarsis: ${poemaData.katarsis ?? 0}`}
             arrow
           >
-            <span>
+            <span className="hidden md:block">
               <GraficoQuesitos
                 eco={poemaData.eco}
                 transgresion={poemaData.transgresion}

@@ -908,7 +908,7 @@ export default function CustomSearchDropdown() {
                           }}
                         >
                           <span
-                            className="inline-flex items-center shrink-0"
+                            className="inline-flex items-center shrink-0 "
                             onMouseDown={(e) => e.stopPropagation()}
                           >
                             <GraficoQuesitos
