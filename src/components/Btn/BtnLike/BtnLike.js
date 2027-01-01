@@ -108,7 +108,7 @@ export default function LikeButton({
       className={`inline-flex items-center gap-1.5 text-xs font-medium transition select-none shrink-0 ${className}`}
     >
       <i
-        className={`${liked ? 'ph-fill' : 'ph'} ph-thumbs-up text-base shrink-0`}
+        className={`${liked ? 'ph-heart ph-fill' : 'ph ph-heart '} text-base shrink-0`}
         style={{ color: liked ? 'var(--color-gold, #c59b27)' : 'currentColor' }}
       />
       {showLabel && <span>Me gusta</span>}

@@ -230,7 +230,7 @@ export default function CabeceraPoema({
               >
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none">
                   <i
-                    className={`${likesCount > 0 ? 'ph-fill text-gold' : 'ph'} ph-thumbs-up text-base`}
+                    className={`${likesCount > 0 ? 'ph-heart ph-fill text-gold' : 'ph ph-heart '} text-base`}
                     aria-hidden="true"
                   />
                   <span className="tabular-nums font-semibold">{likesCount}</span>

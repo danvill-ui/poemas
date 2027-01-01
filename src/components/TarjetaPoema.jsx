@@ -185,8 +185,8 @@ export default function TarjetaPoema({ poema, nocache = false }) {
           >
             <i
               className={`${
-                isLiked || totalLikes > 0 ? "ph-fill text-gold" : "ph"
-              } ph-thumbs-up text-base`}
+                isLiked || totalLikes > 0 ? "ph-heart ph-fill text-gold" : "ph ph-heart "
+              } text-base`}
               aria-hidden="true"
             />
             <span className="tabular-nums font-semibold">{totalLikes}</span>
