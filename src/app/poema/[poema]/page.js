@@ -295,7 +295,7 @@ export default async function PagePoem(props) {
           <div className="flex items-center gap-3 min-w-0 max-w-full flex-col">
             <h1
               title={poema.poema.titulo}
-              className="w-full max-w-full min-w-0 text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[2px] leading-snug m-0 break-words line-clamp-4 sm:line-clamp-none px-2 mt-3"
+              className="w-full max-w-full min-w-0 text-center text-lg sm:text-2xl uppercase font-serif text-gold tracking-[1.5px] sm:tracking-[2px] leading-snug m-0 break-words line-clamp-4 sm:line-clamp-none px-2 mt-3 titulo"
             >
               {poema.poema.titulo}
             </h1>

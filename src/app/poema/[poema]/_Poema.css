@@ -2,29 +2,32 @@
     min-height:80vh;
     display:flex;
     flex-direction:column;
-    align-items:center;
-    justify-content: center;
 }
-
-
 .estrofa{
-    font-size:1.2rem
+    font-size:1rem;
+    line-height:150%;
+    @media (min-width: 767px) {
+        line-height:200%;
+        font-size:1.2rem;
+    }
+   
+    span{
+        text-align:left
+    }
 }
 
 .tituloPoema{
     font-size:1.5rem;
     font-weight:bold;
-    letter-spacing:.3rem;
-     font-family:'Righteous';
+    letter-spacing:.4rem;
+ font-family:'Righteous';
 }
 
 .poeta{
     font-weight:bold
 }
-.estrofa{
-    line-height:200%
-}
-@media (min-width: 767px) {
+
+
 .estrofa  >div:first-child >span:first-child::first-letter {
     display: inline-block;
     color:var(--color-gold);
@@ -33,4 +36,4 @@
     font-size: 250%;
     font-family:"serif";
     margin-right: 0.1rem;
-}}
+}
