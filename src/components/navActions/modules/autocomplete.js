@@ -365,12 +365,27 @@ export default function CustomSearchDropdown() {
     [criteriaCache]
   );
 
+  // Caché global acumulada (sin filtrar)
   const cachedPoemas = useMemo(() => {
     if (Array.isArray(allIds) && allIds.length > 0 && poemasById) {
       return allIds.map((id) => poemasById[id]).filter(Boolean);
     }
     return Array.isArray(options) ? options : [];
   }, [allIds, poemasById, options]);
+
+  // Filtrado por query y temas activos antes de ordenar y pintar
+  const filteredPoemas = useMemo(() => {
+    const hasQuery = Boolean(query?.trim());
+    const hasTemas = Array.isArray(selectedTemas) && selectedTemas.length > 0;
+
+    if (!hasQuery && !hasTemas) {
+      return cachedPoemas;
+    }
+
+    return cachedPoemas.filter((poema) =>
+      poemaCumpleCriterios(poema, query, selectedTemas)
+    );
+  }, [cachedPoemas, query, selectedTemas]);
 
   const scheduleQuerySearch = useCallback(
     (nextQuery, nextTemas) => {
@@ -522,7 +537,7 @@ export default function CustomSearchDropdown() {
       error ||
       inFlightSearchKeyRef.current ||
       activePaginationPromiseRef.current ||
-      cachedPoemas.length === 0
+      filteredPoemas.length === 0
     ) {
       return;
     }
@@ -533,10 +548,10 @@ export default function CustomSearchDropdown() {
   };
 
   const sortedOptions = useMemo(() => {
-    const list = [...cachedPoemas];
+    const list = [...filteredPoemas];
     if (!sortBy) return list;
     return list.sort((a, b) => (b[sortBy] || 0) - (a[sortBy] || 0));
-  }, [cachedPoemas, sortBy]);
+  }, [filteredPoemas, sortBy]);
 
   useEffect(() => {
     const handlePointerDownOutside = (event) => {
@@ -586,12 +601,14 @@ export default function CustomSearchDropdown() {
   const displayTotal = useMemo(() => {
     const key = buildCriteriaKey(query, selectedTemas);
     const metaTotal = criteriaCache?.[key]?.totalItems;
-    if (typeof metaTotal === 'number') return Math.max(sortedOptions.length, metaTotal);
-    if (!query.trim() && selectedTemas.length === 0 && typeof globalTotalItems === 'number') {
-      return Math.max(sortedOptions.length, globalTotalItems);
+    if (typeof metaTotal === 'number') {
+      return Math.max(filteredPoemas.length, metaTotal);
     }
-    return totalCount;
-  }, [query, selectedTemas, criteriaCache, globalTotalItems, sortedOptions.length, totalCount]);
+    if (!query.trim() && selectedTemas.length === 0 && typeof globalTotalItems === 'number') {
+      return Math.max(filteredPoemas.length, globalTotalItems);
+    }
+    return Math.max(filteredPoemas.length, totalCount || 0);
+  }, [query, selectedTemas, criteriaCache, globalTotalItems, filteredPoemas.length, totalCount]);
 
   const isRefreshingFirstPage = loading && page === 1 && sortedOptions.length > 0;
   const isInitialLoadingFirstPage = loading && page === 1 && sortedOptions.length === 0;
@@ -677,8 +694,13 @@ export default function CustomSearchDropdown() {
             dispatch(setPage(1));
             openDropdown();
             scrollToTop();
-            const nextPage = getNextPageForCriteria(query, selectedTemas);
-            startFetch(nextPage, query, selectedTemas, { isPagination: nextPage > 1 });
+            const key = buildCriteriaKey(query, selectedTemas);
+            const meta = criteriaCache?.[key];
+            const canFetchMore = meta ? meta.hasMore !== false : true;
+            if (canFetchMore && !loading) {
+              const nextPage = getNextPageForCriteria(query, selectedTemas);
+              startFetch(nextPage, query, selectedTemas, { isPagination: nextPage > 1 });
+            }
           } else if (e.key === 'Escape') {
             closeDropdown();
           }
@@ -978,30 +1000,19 @@ export default function CustomSearchDropdown() {
                           <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none">
                             <i
                               className={`${
-                                isLiked || totalLikes > 0 ? 'ph-fill text-gold' : 'ph'
-                              } ph-thumbs-up text-sm`}
-                              aria-hidden="true"
+                                isLiked || totalLikes > 0
+                                  ? 'ph-fill text-gold'
+                                  : 'ph'
+                              } ph-heart text-sm`}
                             />
-                            <span className="tabular-nums font-semibold">
-                              {totalLikes}
-                            </span>
+                            {totalLikes}
                           </span>
                         </Tooltip>
 
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <BtnComment
-                            poemaId={option.poema_id}
-                            count={option?.total_comentarios ?? option?.comentarios_count}
-                            href={
-                              option.enlace_poema
-                                ? `${option.enlace_poema}#comentarios`
-                                : undefined
-                            }
-                            fetchOnMount={false}
-                            showLabel={false}
-                            className="px-2 py-1"
-                          />
-                        </span>
+                        <BtnComment
+                          poemaId={option.poema_id}
+                          totalComments={option.total_comments}
+                        />
                       </Box>
                     </Box>
                   );
