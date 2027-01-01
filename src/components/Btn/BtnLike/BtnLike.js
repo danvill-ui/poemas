@@ -1,17 +1,20 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Button } from '@mui/material';
 import { useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { hydratePoemLike, togglePoemLike } from '@/lib/store/like/likeSlice';
+
+const BASE_CLASSES =
+  'h-8 px-3 py-0 leading-none rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition select-none';
 
 export default function LikeButton({
   poemaId,
   userId = null,
   initialLiked = false,
   initialCount = 0,
-  showLabel = true,
+  showLabel = false,
   className = '',
   onChange,
   onRequireAuth,
@@ -25,42 +28,46 @@ export default function LikeButton({
     (state) => state.search?.poemasById?.[poemKey]
   );
 
+  const hydratedRef = useRef(new Set());
+
   const effectiveUserId = userId ?? session?.user?.id ?? null;
   const numericUserId = Number(effectiveUserId);
   const hasValidUser = Number.isInteger(numericUserId) && numericUserId > 0;
 
+  const sourceLiked =
+    cachedSearch?.liked_by_user !== undefined
+      ? Boolean(cachedSearch.liked_by_user)
+      : Boolean(initialLiked);
+
+  const sourceCount =
+    cachedSearch?.total_likes !== undefined
+      ? Number(cachedSearch.total_likes) || 0
+      : Number(initialCount) || 0;
+
   useEffect(() => {
     if (!poemKey) return;
     if (entry !== undefined) return;
+    if (hydratedRef.current.has(poemKey)) return;
 
+    hydratedRef.current.add(poemKey);
     dispatch(
       hydratePoemLike({
         poemaId: poemKey,
-        liked: cachedSearch?.liked_by_user ?? initialLiked,
-        totalLikes: cachedSearch?.total_likes ?? initialCount,
+        liked: sourceLiked,
+        totalLikes: sourceCount,
       })
     );
-  }, [
-    dispatch,
-    poemKey,
-    entry,
-    cachedSearch?.liked_by_user,
-    cachedSearch?.total_likes,
-    initialLiked,
-    initialCount,
-  ]);
+  }, [dispatch, poemKey, entry, sourceLiked, sourceCount]);
 
-  const liked = entry?.liked ?? Boolean(cachedSearch?.liked_by_user ?? initialLiked);
-  const count =
-    entry?.totalLikes ??
-    (Number(cachedSearch?.total_likes ?? initialCount) || 0);
+  const liked = entry?.liked ?? sourceLiked;
+  const count = entry?.totalLikes ?? sourceCount;
   const loading = Boolean(entry?.loading);
 
   const handleClick = async (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (!poemaId || loading) return;
+    if (!poemKey || loading) return;
 
     if (!hasValidUser) {
       onRequireAuth?.();
@@ -68,13 +75,19 @@ export default function LikeButton({
     }
 
     const action = await dispatch(
-      togglePoemLike({ poemaId, userId: numericUserId })
+      togglePoemLike({ poemaId: poemKey, userId: numericUserId })
     );
 
     if (togglePoemLike.fulfilled.match(action)) {
+      const nextLiked = Boolean(action.payload?.liked);
+      const nextTotal =
+        typeof action.payload?.totalLikes === 'number'
+          ? action.payload.totalLikes
+          : count;
+
       onChange?.({
-        liked: action.payload.liked,
-        total_likes: action.payload.totalLikes,
+        liked: nextLiked,
+        total_likes: nextTotal,
       });
     }
   };
@@ -90,11 +103,11 @@ export default function LikeButton({
       sx={{
         textTransform: 'none',
         minWidth: 'auto',
+        height: 32,
         px: 1.5,
-        py: 0.75,
+        py: 0,
+        lineHeight: 1,
         borderRadius: '8px',
-        gap: 0.75,
-        whiteSpace: 'nowrap',
         border: '1px solid',
         borderColor: liked ? 'var(--color-gold, #c59b27)' : 'rgba(0,0,0,0.12)',
         backgroundColor: liked ? 'rgba(197, 155, 39, 0.16)' : 'transparent',
@@ -105,11 +118,12 @@ export default function LikeButton({
             : 'rgba(0,0,0,0.05)',
         },
       }}
-      className={`inline-flex items-center gap-1.5 text-xs font-medium transition select-none shrink-0 ${className}`}
+      className={`${BASE_CLASSES} ${className}`}
     >
       <i
-        className={`${liked ? 'ph-heart ph-fill' : 'ph ph-heart '} text-base shrink-0`}
+        className={`${liked ? 'ph-fill ph-heart' : 'ph ph-heart'} text-sm shrink-0`}
         style={{ color: liked ? 'var(--color-gold, #c59b27)' : 'currentColor' }}
+        aria-hidden="true"
       />
       {showLabel && <span>Me gusta</span>}
       <span className="tabular-nums font-semibold shrink-0">{count}</span>

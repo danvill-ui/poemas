@@ -997,26 +997,66 @@ export default function CustomSearchDropdown() {
                           }
                           arrow
                         >
-                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none">
+                          <span className="h-8 px-3 leading-none rounded-lg border border-black/10 text-xs font-medium text-onyx/80 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 select-none">
                             <i
                               className={`${
                                 isLiked || totalLikes > 0
                                   ? 'ph-fill text-gold'
                                   : 'ph'
-                              } ph-heart text-sm`}
+                              } ph-heart text-sm shrink-0`}
                             />
-                            {totalLikes}
+                            <span className="tabular-nums font-semibold shrink-0">
+                              {totalLikes}
+                            </span>
                           </span>
                         </Tooltip>
 
                         <BtnComment
                           poemaId={option.poema_id}
                           totalComments={option.total_comments}
+                          fetchOnMount={false}
                         />
                       </Box>
                     </Box>
                   );
                 })}
+
+                {/* Pie de carga / fin de lista dentro del scroll */}
+                {loading && (
+                  <Box
+                    sx={{
+                      py: 1.5,
+                      px: 2,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 1,
+                      backgroundColor: '#fafafa',
+                      borderTop: '1px solid #f0f0f0',
+                    }}
+                  >
+                    <CircularProgress size={14} sx={{ color: '#D4AF37' }} />
+                    <Typography variant="caption" className="text-gray-500 italic">
+                      Cargando más poemas...
+                    </Typography>
+                  </Box>
+                )}
+
+                {!loading && !hasMore && sortedOptions.length > 0 && (
+                  <Box
+                    sx={{
+                      py: 1.25,
+                      px: 2,
+                      textAlign: 'center',
+                      backgroundColor: '#fafafa',
+                      borderTop: '1px solid #f0f0f0',
+                    }}
+                  >
+                    <Typography variant="caption" className="text-gray-400">
+                      No hay más poemas
+                    </Typography>
+                  </Box>
+                )}
               </Box>
             )}
           </Box>

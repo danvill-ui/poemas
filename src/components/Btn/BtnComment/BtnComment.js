@@ -7,12 +7,14 @@ import getPoemComments from '@/lib/store/comments/actions/getPoemComments';
 
 const SCROLL_OFFSET_PX = -800; // negativo => sube por encima del elemento
 
+const BASE_CLASSES =
+  'h-8 px-3 py-0 leading-none rounded-lg border border-black/10 text-xs font-medium text-onyx inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 hover:bg-black/5 transition select-none';
+
 function scrollToElementWithOffset(elementId, offsetPx = SCROLL_OFFSET_PX) {
   const el = document.getElementById(elementId);
   if (!el) return false;
 
-  const targetY =
-    el.getBoundingClientRect().top + window.scrollY + offsetPx;
+  const targetY = el.getBoundingClientRect().top + window.scrollY + offsetPx;
 
   window.scrollTo({
     top: Math.max(0, targetY),
@@ -22,9 +24,9 @@ function scrollToElementWithOffset(elementId, offsetPx = SCROLL_OFFSET_PX) {
 }
 
 function toNonNegativeInt(value) {
-  if (value === undefined || value === null) return null;
+  if (value === undefined || value === null || value === '') return null;
   const num = Number(value);
-  return Number.isFinite(num) ? Math.max(0, num) : null;
+  return Number.isFinite(num) ? Math.max(0, Math.trunc(num)) : null;
 }
 
 export default function BotonComentarios({
@@ -50,40 +52,39 @@ export default function BotonComentarios({
     (state) => state.search?.poemasById?.[poemKey]?.total_comentarios
   );
 
-  useEffect(() => {
-    if (!poemaId || !fetchOnMount) return;
-    if (reduxComments !== undefined || reduxLoading) return;
-    if (toNonNegativeInt(searchTotal) !== null) return;
-    if (toNonNegativeInt(totalComments) !== null) return;
-    if (toNonNegativeInt(count) !== null) return;
+  const explicitTotal =
+    toNonNegativeInt(totalComments) ?? toNonNegativeInt(count);
 
-    dispatch(getPoemComments(poemaId));
+  useEffect(() => {
+    if (!poemKey || !fetchOnMount) return;
+    if (Array.isArray(reduxComments) || reduxLoading) return;
+    if (toNonNegativeInt(searchTotal) !== null || explicitTotal !== null) return;
+
+    dispatch(getPoemComments(poemKey));
   }, [
     dispatch,
-    poemaId,
+    poemKey,
     fetchOnMount,
     reduxComments,
     reduxLoading,
     searchTotal,
-    totalComments,
-    count,
+    explicitTotal,
   ]);
 
-  if (!poemaId) return null;
+  if (!poemKey) return null;
 
-  const displayedTotal =
-    (Array.isArray(reduxComments) ? reduxComments.length : null) ??
-    toNonNegativeInt(searchTotal) ??
-    toNonNegativeInt(totalComments) ??
-    toNonNegativeInt(count) ??
-    0;
+  const displayedTotal = Array.isArray(reduxComments)
+    ? reduxComments.length
+    : (toNonNegativeInt(searchTotal) ?? explicitTotal ?? 0);
 
-  const targetHref = href || `/poema/${poemaId}#comentarios`;
+  const targetHref = href || `/poema/${poemKey}#comentarios`;
 
   const handleClick = (e) => {
+    e.stopPropagation();
     onNavigate?.(e);
 
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || e.defaultPrevented) return;
+
     const [targetPath, hashPart] = targetHref.split('#');
     const elementId = hashPart || 'comentarios';
 
@@ -92,19 +93,20 @@ export default function BotonComentarios({
         e.preventDefault();
         window.history.replaceState(null, '', `${targetPath}#${elementId}`);
       }
-    } else {
-      try {
-        window.sessionStorage.setItem(
-          'orfeo_scroll_offset',
-          JSON.stringify({
-            path: targetPath,
-            id: elementId,
-            offset: SCROLL_OFFSET_PX,
-          })
-        );
-      } catch {
-        // Ignorar si sessionStorage no está disponible
-      }
+      return;
+    }
+
+    try {
+      window.sessionStorage.setItem(
+        'orfeo_scroll_offset',
+        JSON.stringify({
+          path: targetPath,
+          id: elementId,
+          offset: SCROLL_OFFSET_PX,
+        })
+      );
+    } catch {
+      // Ignorar si sessionStorage no está disponible
     }
   };
 
@@ -116,11 +118,13 @@ export default function BotonComentarios({
         e.stopPropagation();
       }}
       aria-label={`Comentarios (${displayedTotal})`}
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/10 text-xs font-medium text-onyx hover:bg-black/5 transition ${className}`}
+      className={`${BASE_CLASSES} ${className}`}
     >
-      <i className="ph ph-chat-circle text-base" aria-hidden="true" />
+      <i className="ph ph-chat-circle text-sm shrink-0" aria-hidden="true" />
       {showLabel && <span>Comentarios</span>}
-      <span className="tabular-nums font-semibold">{displayedTotal}</span>
+      <span className="tabular-nums font-semibold shrink-0">
+        {displayedTotal}
+      </span>
     </Link>
   );
 }
