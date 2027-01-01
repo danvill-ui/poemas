@@ -1,13 +1,15 @@
 'use client';
-import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
-import Tooltip from "@mui/material/Tooltip";
-import Link from "next/link";
-import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
-import LikeButton from "@/components/Btn/BtnLike/BtnLike";
-import BtnComment from "@/components/Btn/BtnComment/BtnComment";
-import { usePoemOptional } from "./PoemProvider";
+
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { useDispatch, useSelector } from 'react-redux';
+import Tooltip from '@mui/material/Tooltip';
+import Link from 'next/link';
+import { GraficoQuesitos } from '@/components/Poema/TarjetaPoemaEmocional';
+import LikeButton from '@/components/Btn/BtnLike/BtnLike';
+import BtnComment from '@/components/Btn/BtnComment/BtnComment';
+import { adjustTotalLikes } from '@/lib/store/searchSlice';
 
 export default function CabeceraPoema({
   poema,
@@ -18,25 +20,47 @@ export default function CabeceraPoema({
   onLikeChange,
 }) {
   const pathname = usePathname();
+  const dispatch = useDispatch();
   const { data: session, status } = useSession();
+
   const [openMenu, setOpenMenu] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
-  const poemCtx = usePoemOptional();
-  const poemaEfectivo = poemCtx?.poema ?? poema;
-  const poemaData = poemaEfectivo?.poema ?? {};
-  const poemaId = poemaData?.id;
+  const reduxPoem = useSelector((state) => state.poem?.poem ?? null);
+  const reduxPoemId = reduxPoem?.id ?? null;
 
-  console.log('titak',poemCtx )
-  const fallbackComments =
+  const fallbackPoemaData = poema?.poema ?? {};
+  const poemaId = reduxPoemId ?? fallbackPoemaData?.id;
+
+  const cachedSearchItem = useSelector((state) =>
+    poemaId != null ? state.search?.poemasById?.[String(poemaId)] ?? null : null
+  );
+
+  const poemaData = {
+    ...fallbackPoemaData,
+    ...(reduxPoemId && poemaId === reduxPoemId
+      ? {
+          titulo: reduxPoem.titulo ?? reduxPoem.title ?? fallbackPoemaData.titulo,
+          eco: reduxPoem.eco ?? fallbackPoemaData.eco,
+          transgresion: reduxPoem.transgresion ?? fallbackPoemaData.transgresion,
+          katarsis: reduxPoem.katarsis ?? fallbackPoemaData.katarsis,
+          forma_metrica: reduxPoem.forma_metrica ?? fallbackPoemaData.forma_metrica,
+        }
+      : {}),
+  };
+
+  const totalComentarios =
+    cachedSearchItem?.total_comentarios ??
     poemaData?.total_comentarios ??
     poemaData?.comentarios_count ??
-    poemaEfectivo?.totalComments ??
+    poema?.totalComments ??
     0;
-  const totalComentarios = poemCtx?.totalComentarios ?? fallbackComments;
 
-  const initialLiked = Boolean(poemaData?.liked_by_user);
-  const initialCount = Number(poemaData?.total_likes) || 0;
+  const initialLiked = Boolean(
+    cachedSearchItem?.liked_by_user ?? poemaData?.liked_by_user
+  );
+  const initialCount =
+    Number(cachedSearchItem?.total_likes ?? poemaData?.total_likes ?? 0) || 0;
 
   const [likesCount, setLikesCount] = useState(initialCount);
 
@@ -48,33 +72,33 @@ export default function CabeceraPoema({
 
   const effectiveUserId = userId ?? session?.user?.id ?? null;
   const isAuthenticated =
-    status === "authenticated" ||
+    status === 'authenticated' ||
     (Number.isInteger(Number(effectiveUserId)) && Number(effectiveUserId) > 0);
 
   const getShareUrl = () => {
-    if (typeof window === "undefined") {
-      return poemaId ? `/poema/${poemaId}` : "";
+    if (typeof window === 'undefined') {
+      return poemaId ? `/poema/${poemaId}` : '';
     }
     const currentPath =
       pathname ||
       window.location.pathname ||
-      (poemaId ? `/poema/${poemaId}` : "");
+      (poemaId ? `/poema/${poemaId}` : '');
     return `${window.location.origin}${currentPath}`;
   };
 
   const url = getShareUrl();
-  const titulo = poemaData?.titulo || "Poema en Orfeo";
+  const titulo = poemaData?.titulo || 'Poema en Orfeo';
   const textoCompartir = `${titulo} — Orfeo`;
 
   const autorNombre =
     poemaData?.autor?.nombre ??
     poemaData?.autor_nombre ??
-    poemaEfectivo?.autor_nombre ??
+    poema?.autor_nombre ??
     null;
   const autorImagen =
     poemaData?.autor?.imagen_url ??
     poemaData?.autor_imagen ??
-    poemaEfectivo?.autor_imagen ??
+    poema?.autor_imagen ??
     null;
 
   const compartirNativo = async () => {
@@ -88,7 +112,7 @@ export default function CabeceraPoema({
         });
         return;
       } catch (err) {
-        if (err?.name === "AbortError") return;
+        if (err?.name === 'AbortError') return;
       }
     }
     setOpenMenu((prev) => !prev);
@@ -107,42 +131,50 @@ export default function CabeceraPoema({
 
   const redes = [
     {
-      nombre: "X / Twitter",
+      nombre: 'X / Twitter',
       href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(textoCompartir)}&url=${encodeURIComponent(url)}`,
     },
     {
-      nombre: "WhatsApp",
+      nombre: 'WhatsApp',
       href: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${textoCompartir} ${url}`)}`,
     },
     {
-      nombre: "Telegram",
+      nombre: 'Telegram',
       href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(textoCompartir)}`,
     },
     {
-      nombre: "Facebook",
+      nombre: 'Facebook',
       href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
     },
     {
-      nombre: "LinkedIn",
+      nombre: 'LinkedIn',
       href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
     },
   ];
 
   const handleLikeChange = ({ liked, total_likes }) => {
-    if (typeof total_likes === "number") {
+    const prevCount = likesCount;
+    if (typeof total_likes === 'number') {
       setLikesCount(total_likes);
+      const delta = total_likes - prevCount;
+      if (poemaId && (delta === 1 || delta === -1)) {
+        dispatch(
+          adjustTotalLikes({
+            poema_id: poemaId,
+            delta,
+            likedByUser: Boolean(liked),
+          })
+        );
+      }
     }
     onLikeChange?.({ liked, total_likes });
   };
-
-
 
   return (
     <div
       className="relative container mx-auto flex flex-col items-center justify-center gap-2 md:gap-2.5 min-w-0 mb-2 md:mb-3 pb-2.5 md:pb-2"
       style={color ? { borderBottomColor: color } : undefined}
     >
-      {/* Primera línea en móvil y desktop: autor */}
       {autorNombre && (
         <div className="flex items-center justify-center gap-2 min-w-0">
           {autorImagen && (
@@ -158,9 +190,7 @@ export default function CabeceraPoema({
         </div>
       )}
 
-      {/* Segunda línea: métrica (arriba centrada en móvil) + botones en fila en desktop */}
       <div className="w-full flex flex-col md:flex-row items-center justify-center gap-1.5 md:gap-3 min-w-0 md:flex-nowrap">
-        {/* Círculo + métrica */}
         <div className="flex items-center justify-center gap-1.5 md:gap-2 min-w-0">
           <Tooltip
             title={`Eco: ${poemaData.eco ?? 0} | Transgresion: ${poemaData.transgresion ?? 0} | Katarsis: ${poemaData.katarsis ?? 0}`}
@@ -181,7 +211,6 @@ export default function CabeceraPoema({
           </b>
         </div>
 
-        {/* Total de likes (siempre) + botón interactivo (si hay sesión) + comentarios + compartir + edición */}
         <div className="relative flex items-center justify-center gap-1 sm:gap-1.5 flex-shrink-0">
           {poemaId &&
             (isAuthenticated ? (
@@ -196,12 +225,12 @@ export default function CabeceraPoema({
               />
             ) : (
               <Tooltip
-                title={likesCount === 1 ? "1 me gusta" : `${likesCount} me gusta`}
+                title={likesCount === 1 ? '1 me gusta' : `${likesCount} me gusta`}
                 arrow
               >
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none">
                   <i
-                    className={`${likesCount > 0 ? "ph-fill text-gold" : "ph"} ph-thumbs-up text-base`}
+                    className={`${likesCount > 0 ? 'ph-fill text-gold' : 'ph'} ph-thumbs-up text-base`}
                     aria-hidden="true"
                   />
                   <span className="tabular-nums font-semibold">{likesCount}</span>
@@ -212,11 +241,15 @@ export default function CabeceraPoema({
           {poemaId && (
             <BtnComment
               poemaId={poemaId}
-              count={poemaData?.total_comentarios ?? poemaData?.comentarios_count}
+              count={
+                cachedSearchItem?.total_comentarios ??
+                poemaData?.total_comentarios ??
+                poemaData?.comentarios_count
+              }
               fetchOnMount={
+                cachedSearchItem?.total_comentarios === undefined &&
                 poemaData?.total_comentarios === undefined &&
-                poemaData?.comentarios_count === undefined &&
-                poemCtx?.totalComentarios === undefined
+                poemaData?.comentarios_count === undefined
               }
               totalComments={totalComentarios}
               showLabel={false}
@@ -249,7 +282,7 @@ export default function CabeceraPoema({
                 onClick={copiarEnlace}
                 className="w-full text-left px-3 py-2 rounded-lg hover:bg-black/5 font-medium"
               >
-                {copiado ? "¡Enlace copiado!" : "Copiar enlace"}
+                {copiado ? '¡Enlace copiado!' : 'Copiar enlace'}
               </button>
               <div className="my-1 border-t border-black/10" />
               {redes.map((red) => (

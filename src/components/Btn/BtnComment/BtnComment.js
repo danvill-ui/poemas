@@ -1,21 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
+import { useDispatch, useSelector } from 'react-redux';
+import getPoemComments from '@/lib/store/comments/actions/getPoemComments';
 
-const FALLBACK_API_URL = 'https://apipoemas.onrender.com';
 const SCROLL_OFFSET_PX = -800; // negativo => sube por encima del elemento
-
-function getApiBaseUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
-    process.env.NEXT_PUBLIC_POEMAS_API_URL ||
-    FALLBACK_API_URL;
-  return String(raw)
-    .trim()
-    .replace(/^["']|["']$/g, '')
-    .replace(/\/+$/g, '');
-}
 
 function scrollToElementWithOffset(elementId, offsetPx = SCROLL_OFFSET_PX) {
   const el = document.getElementById(elementId);
@@ -31,6 +21,12 @@ function scrollToElementWithOffset(elementId, offsetPx = SCROLL_OFFSET_PX) {
   return true;
 }
 
+function toNonNegativeInt(value) {
+  if (value === undefined || value === null) return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.max(0, num) : null;
+}
+
 export default function BotonComentarios({
   poemaId,
   count = undefined,
@@ -41,74 +37,47 @@ export default function BotonComentarios({
   totalComments = null,
   onNavigate,
 }) {
-  const parsedProviderTotal = Number(totalComments);
-  const hasProviderTotal =
-    totalComments !== undefined &&
-    totalComments !== null &&
-    Number.isFinite(parsedProviderTotal);
-  const providerTotal = hasProviderTotal ? Math.max(0, parsedProviderTotal) : 0;
+  const dispatch = useDispatch();
+  const poemKey = poemaId != null ? String(poemaId) : '';
 
-  const hasExplicitCount = count !== undefined && count !== null;
-  const parsedExplicit = Number(count);
-  const initialCount =
-    hasExplicitCount && Number.isFinite(parsedExplicit)
-      ? Math.max(0, parsedExplicit)
-      : 0;
-
-  const [total, setTotal] = useState(
-    hasProviderTotal ? providerTotal : initialCount
+  const reduxComments = useSelector(
+    (state) => state.comments?.byPoemId?.[poemKey]
+  );
+  const reduxLoading = useSelector(
+    (state) => state.comments?.loadingByPoemId?.[poemKey] ?? false
+  );
+  const searchTotal = useSelector(
+    (state) => state.search?.poemasById?.[poemKey]?.total_comentarios
   );
 
   useEffect(() => {
-    if (hasProviderTotal) {
-      setTotal(providerTotal);
-      return;
-    }
-    if (hasExplicitCount) {
-      setTotal(initialCount);
-      return;
-    }
     if (!poemaId || !fetchOnMount) return;
+    if (reduxComments !== undefined || reduxLoading) return;
+    if (toNonNegativeInt(searchTotal) !== null) return;
+    if (toNonNegativeInt(totalComments) !== null) return;
+    if (toNonNegativeInt(count) !== null) return;
 
-    const apiBase = getApiBaseUrl();
-    if (!apiBase) return;
-
-    const controller = new AbortController();
-
-    fetch(`${apiBase}/poema/${poemaId}/comentarios`, {
-      method: 'GET',
-      signal: controller.signal,
-      cache: 'no-store',
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (controller.signal.aborted || !data) return;
-        const rawTotal =
-          data.total ??
-          data.total_comentarios ??
-          (Array.isArray(data.comentarios) ? data.comentarios.length : 0);
-        const parsed = Number(rawTotal);
-        setTotal(Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
-      })
-      .catch((err) => {
-        if (err?.name !== 'AbortError') {
-          console.error(`Error cargando comentarios para poema ${poemaId}:`, err);
-        }
-      });
-
-    return () => controller.abort();
+    dispatch(getPoemComments(poemaId));
   }, [
+    dispatch,
     poemaId,
-    hasProviderTotal,
-    providerTotal,
-    hasExplicitCount,
-    initialCount,
     fetchOnMount,
+    reduxComments,
+    reduxLoading,
+    searchTotal,
+    totalComments,
+    count,
   ]);
 
   if (!poemaId) return null;
 
-  const displayedTotal = hasProviderTotal ? providerTotal : total;
+  const displayedTotal =
+    (Array.isArray(reduxComments) ? reduxComments.length : null) ??
+    toNonNegativeInt(searchTotal) ??
+    toNonNegativeInt(totalComments) ??
+    toNonNegativeInt(count) ??
+    0;
+
   const targetHref = href || `/poema/${poemaId}#comentarios`;
 
   const handleClick = (e) => {
@@ -127,7 +96,11 @@ export default function BotonComentarios({
       try {
         window.sessionStorage.setItem(
           'orfeo_scroll_offset',
-          JSON.stringify({ path: targetPath, id: elementId, offset: SCROLL_OFFSET_PX })
+          JSON.stringify({
+            path: targetPath,
+            id: elementId,
+            offset: SCROLL_OFFSET_PX,
+          })
         );
       } catch {
         // Ignorar si sessionStorage no está disponible

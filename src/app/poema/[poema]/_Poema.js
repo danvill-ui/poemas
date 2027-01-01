@@ -144,19 +144,17 @@ export default function Poema({
       </section>
 
 
-      <section>
+      {relacionados && <section>
         <h2 className="container mt-5 text-bold">
-          <b>Sentimientos parecidos:</b>
+          <b>Si te gustó este poema, también podrías leer:</b>
         </h2>
         <br />
         <ol className="container mx-auto mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {relacionados
-            ? relacionados.map((el, index) => (
+          {relacionados.map((el, index) => (
               <TarjetaPoema key={index} poema={el} />
-            ))
-            : null}
+            ))}
         </ol>
-      </section>
+      </section>}
     </>
   );
 }

@@ -1,23 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Button } from '@mui/material';
 import { useSession } from 'next-auth/react';
-import { useDispatch } from 'react-redux';
-import { adjustTotalLikes } from '@/lib/store/searchSlice';
-
-const FALLBACK_API_URL = 'https://apipoemas.onrender.com';
-
-function getApiBaseUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
-    process.env.NEXT_PUBLIC_POEMAS_API_URL ||
-    FALLBACK_API_URL;
-  return String(raw)
-    .trim()
-    .replace(/^["']|["']$/g, '')
-    .replace(/\/+$/, '');
-}
+import { useDispatch, useSelector } from 'react-redux';
+import { hydratePoemLike, togglePoemLike } from '@/lib/store/like/likeSlice';
 
 export default function LikeButton({
   poemaId,
@@ -30,22 +17,44 @@ export default function LikeButton({
   onRequireAuth,
 }) {
   const { data: session } = useSession();
-  const [liked, setLiked] = useState(Boolean(initialLiked));
-  const [count, setCount] = useState(Number(initialCount) || 0);
-  const [loading, setLoading] = useState(false);
   const dispatch = useDispatch();
+
+  const poemKey = poemaId != null ? String(poemaId) : '';
+  const entry = useSelector((state) => state.likes?.byPoemId?.[poemKey]);
+  const cachedSearch = useSelector(
+    (state) => state.search?.poemasById?.[poemKey]
+  );
 
   const effectiveUserId = userId ?? session?.user?.id ?? null;
   const numericUserId = Number(effectiveUserId);
   const hasValidUser = Number.isInteger(numericUserId) && numericUserId > 0;
 
   useEffect(() => {
-    setLiked(Boolean(initialLiked));
-  }, [poemaId, initialLiked]);
+    if (!poemKey) return;
+    if (entry !== undefined) return;
 
-  useEffect(() => {
-    setCount(Number(initialCount) || 0);
-  }, [poemaId, initialCount]);
+    dispatch(
+      hydratePoemLike({
+        poemaId: poemKey,
+        liked: cachedSearch?.liked_by_user ?? initialLiked,
+        totalLikes: cachedSearch?.total_likes ?? initialCount,
+      })
+    );
+  }, [
+    dispatch,
+    poemKey,
+    entry,
+    cachedSearch?.liked_by_user,
+    cachedSearch?.total_likes,
+    initialLiked,
+    initialCount,
+  ]);
+
+  const liked = entry?.liked ?? Boolean(cachedSearch?.liked_by_user ?? initialLiked);
+  const count =
+    entry?.totalLikes ??
+    (Number(cachedSearch?.total_likes ?? initialCount) || 0);
+  const loading = Boolean(entry?.loading);
 
   const handleClick = async (e) => {
     e.preventDefault();
@@ -58,59 +67,15 @@ export default function LikeButton({
       return;
     }
 
-    const prevLiked = liked;
-    const prevCount = count;
-    const nextLiked = !prevLiked;
-    const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+    const action = await dispatch(
+      togglePoemLike({ poemaId, userId: numericUserId })
+    );
 
-    setLiked(nextLiked);
-    setCount(nextCount);
-    setLoading(true);
-
-    try {
-      const apiBase = getApiBaseUrl();
-      const url = `${apiBase}/poema/${poemaId}/like`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ userId: numericUserId }),
+    if (togglePoemLike.fulfilled.match(action)) {
+      onChange?.({
+        liked: action.payload.liked,
+        total_likes: action.payload.totalLikes,
       });
-
-      if (!res.ok) {
-        throw new Error(`Error HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-      const confirmedLiked =
-        typeof data?.liked === 'boolean' ? data.liked : nextLiked;
-      const confirmedCount =
-        typeof data?.total_likes === 'number'
-          ? data.total_likes
-          : Number.isFinite(Number(data?.total_likes))
-            ? Number(data.total_likes)
-            : nextCount;
-
-      setLiked(confirmedLiked);
-      setCount(confirmedCount);
-      onChange?.({ liked: confirmedLiked, total_likes: confirmedCount });
-
-      const delta = confirmedCount - prevCount;
-      if (delta !== 0) {
-        dispatch(
-          adjustTotalLikes({
-            poema_id: poemaId,
-            delta,
-            likedByUser: confirmedLiked,
-          })
-        );
-      }
-    } catch (err) {
-      setLiked(prevLiked);
-      setCount(prevCount);
-      console.error('Error al alternar me gusta:', err);
-    } finally {
-      setLoading(false);
     }
   };
 

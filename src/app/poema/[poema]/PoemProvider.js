@@ -1,53 +1,69 @@
-"use client";
+'use client';
 
-import { createContext, useContext, useMemo, useState } from "react";
-
-const PoemContext = createContext(null);
+import { useEffect, useRef } from 'react';
+import { useDispatch } from 'react-redux';
+import { hydrateWorkspace } from '@/lib/store/poem/poemSlice';
 
 export function PoemProvider({
   children,
+  workspace,
   poema,
   poeta,
-  relacionados,
+  relacionados = [],
   color,
-  puedeEditar,
-  usuario,
+  puedeEditar = false,
   slug,
 }) {
-  const [totalComentarios, setTotalComentarios] = useState(
-    Number(poema?.poema?.total_comentarios ?? poema?.total_comentarios ?? 0)
-  );
+  const dispatch = useDispatch();
+  const lastHydratedKeyRef = useRef(null);
 
-  console.log('poema primero',poema)
+  const effectiveWorkspace =
+    workspace ??
+    (poema
+      ? {
+          isNewDraft: false,
+          commits: Array.isArray(poema?.commits) ? poema.commits : [],
+          permissions: { puedeEditar },
+          poem: {
+            ...(poema?.poema || poema),
+            id: poema?.poema?.id ?? poema?.id ?? null,
+            title: poema?.poema?.titulo || 'Poema sin título',
+            titulo: poema?.poema?.titulo || 'Poema sin título',
+            autor_nombre: poeta?.nombre || poema?.poema?.autor_nombre || '',
+            autor_id: poeta?.id ?? poema?.poema?.autor_id ?? null,
+          },
+        }
+      : null);
 
-  const value = useMemo(
-    () => ({
-      poema,
-      poeta,
-      relacionados,
-      color,
-      puedeEditar,
-      usuario,
-      slug,
-      totalComentarios,
-      setTotalComentarios,
-      adjustTotalComentarios: (delta) =>
-        setTotalComentarios((prev) => Math.max(0, prev + delta)),
-    }),
-    [poema, poeta, relacionados, color, puedeEditar, usuario, slug, totalComentarios]
-  );
+  const poemId = effectiveWorkspace?.poem?.id ?? slug;
+  const hydrationKey = `${poemId ?? ''}:${slug ?? ''}`;
 
-  return <PoemContext.Provider value={value}>{children}</PoemContext.Provider>;
-}
+  useEffect(() => {
+    if (!effectiveWorkspace || lastHydratedKeyRef.current === hydrationKey) return;
+    lastHydratedKeyRef.current = hydrationKey;
 
-export function usePoem() {
-  const ctx = useContext(PoemContext);
-  if (!ctx) {
-    throw new Error("usePoem debe usarse dentro de <PoemProvider>");
-  }
-  return ctx;
-}
+    dispatch(
+      hydrateWorkspace({
+        ...effectiveWorkspace,
+        meta: {
+          slug,
+          poeta,
+          relacionados,
+          color,
+          puedeEditar,
+        },
+      })
+    );
+  }, [
+    dispatch,
+    hydrationKey,
+    effectiveWorkspace,
+    poeta,
+    relacionados,
+    color,
+    puedeEditar,
+    slug,
+  ]);
 
-export function usePoemOptional() {
-  return useContext(PoemContext);
+  return children;
 }

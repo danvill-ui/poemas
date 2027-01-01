@@ -1,13 +1,12 @@
-"use client";
+'use client';
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSelector } from "react-redux";
 import PoemChips from "@/components/PoemChips";
 import { GraficoQuesitos } from "@/components/Poema/TarjetaPoemaEmocional";
-import BtnComment from '@/components/Btn/BtnComment/BtnComment'
-import { Tooltip, Button } from "@mui/material";
-import LikeButton from "./Btn/BtnLike/BtnLike";
-import { useSession } from "next-auth/react";
+import BtnComment from "@/components/Btn/BtnComment/BtnComment";
+import { Tooltip } from "@mui/material";
 
 function getApiBaseUrl() {
   const raw = process.env.NEXT_PUBLIC_ORFEOAPI_URL;
@@ -15,17 +14,17 @@ function getApiBaseUrl() {
   return String(raw).trim().replace(/^["']|["']$/g, "").replace(/\/+$/, "");
 }
 
-function crearSlugTitulo(titulo) {
-  const limpio = (titulo || "poema").trim().replace(/\s+/g, "-");
-  return limpio || "poema";
-}
-
 export default function TarjetaPoema({ poema, nocache = false }) {
-  const { data: session } = useSession();
-
-  const userId = session?.user?.id ?? null;
   const poemaId = poema?.id || poema?.poema_id;
+  const poemKey = poemaId != null ? String(poemaId) : "";
   const versoInicial = poema?.verso_aleatorio ?? null;
+
+  const cachedSearch = useSelector((state) =>
+    poemKey ? state.search?.poemasById?.[poemKey] ?? null : null
+  );
+  const cachedLike = useSelector((state) =>
+    poemKey ? state.likes?.byPoemId?.[poemKey] ?? null : null
+  );
 
   const [versoState, setVersoState] = useState({
     poemaId: versoInicial ? poemaId : null,
@@ -82,7 +81,6 @@ export default function TarjetaPoema({ poema, nocache = false }) {
     };
   }, [poemaId, nocache]);
 
-  const slugTitulo = crearSlugTitulo(poema?.titulo);
   const versoVisible =
     versoState.poemaId === poemaId ? versoState.texto : versoInicial;
   const cargandoVerso =
@@ -90,10 +88,25 @@ export default function TarjetaPoema({ poema, nocache = false }) {
     loadingState.poemaId === poemaId &&
     loadingState.active;
 
+  const totalLikes =
+    cachedLike?.totalLikes ??
+    cachedSearch?.total_likes ??
+    (Number(poema?.total_likes) || 0);
+
+  const isLiked = Boolean(
+    cachedLike?.liked ?? cachedSearch?.liked_by_user ?? poema?.liked_by_user
+  );
+  const totalComentarios =
+    cachedSearch?.total_comentarios ??
+    poema?.total_comentarios ??
+    poema?.comentarios_count;
+
+  const hrefPoema = poemaId ? `/poema/${poemaId}` : "#";
+
   return (
     <li className="border border-gold/30 rounded-lg shadow-sm hover:shadow-md transition-shadow bg-gold/5 flex flex-col items-center text-center w-full sm:w-auto sm:max-w-none min-h-[220px] h-auto snap-start relative overflow-hidden">
       <Link
-        href={`/poema/${poemaId}`}
+        href={hrefPoema}
         className="w-full flex-1 flex flex-col items-center justify-between gap-2 p-3 sm:p-4"
       >
         <div className="w-full flex flex-col items-center min-h-0">
@@ -162,15 +175,30 @@ export default function TarjetaPoema({ poema, nocache = false }) {
       </Link>
 
       <footer className="w-full bg-white px-3 py-2.5 border-t border-black/5 flex items-center justify-between">
-        <LikeButton
+        <Tooltip
+          title={totalLikes === 1 ? "1 me gusta" : `${totalLikes} me gusta`}
+          arrow
+        >
+          <span
+            aria-label={`${totalLikes} me gusta`}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none pointer-events-none"
+          >
+            <i
+              className={`${
+                isLiked || totalLikes > 0 ? "ph-fill text-gold" : "ph"
+              } ph-thumbs-up text-base`}
+              aria-hidden="true"
+            />
+            <span className="tabular-nums font-semibold">{totalLikes}</span>
+          </span>
+        </Tooltip>
+
+        <BtnComment
           poemaId={poemaId}
-          userId={userId}
-          initialLiked={Boolean(poema?.liked_by_user)}
-          initialCount={Number(poema?.total_likes) || 0}
-          showLabel={false}
+          count={totalComentarios}
+          href={`${hrefPoema}#comentarios`}
+          fetchOnMount={totalComentarios === undefined}
         />
-        <BtnComment poemaId={poemaId}/>
-         
       </footer>
     </li>
   );

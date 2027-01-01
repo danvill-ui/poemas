@@ -2,45 +2,135 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MessageSquare, Reply, Pencil, Trash2, Send, X, Check } from 'lucide-react';
-import { useDispatch } from 'react-redux';
-import { adjustTotalComments } from '@/lib/store/searchSlice';
-import { usePoem } from '@/app/poema/[poema]/PoemProvider';
-import { usePoemOptional } from '@/app/poema/[poema]/PoemProvider';
+import { useDispatch, useSelector } from 'react-redux';
+import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical';
+import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import { ContentEditable } from '@lexical/react/LexicalContentEditable';
+import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
+import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
+import { clearCommentsError } from '@/lib/store/comments/commentsSlice';
+import createPoemComment from '@/lib/store/comments/actions/createPoemComments';
+import getPoemComments from '@/lib/store/comments/actions/getPoemComments';
+import updatePoemComment from '@/lib/store/comments/actions/EditPoemComments';
+import deletePoemComment from '@/lib/store/comments/actions/deletePoemComment';
 
-const FALLBACK_API_URL = 'https://apipoemas.onrender.com';
+const EMPTY_COMMENTS = [];
 
-function getApiBaseUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_ORFEOAPI_URL ||
-    process.env.NEXT_PUBLIC_POEMAS_API_URL ||
-    FALLBACK_API_URL;
-  return String(raw)
-    .trim()
-    .replace(/^["']|["']$/g, '')
-    .replace(/\/+$/g, '');
+const LEXICAL_THEME = {
+  paragraph: 'mb-1 last:mb-0',
+  text: {
+    bold: 'font-semibold',
+    italic: 'italic',
+  },
+};
+
+function SeedInitialTextPlugin({ initialValue }) {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    editor.update(() => {
+      const root = $getRoot();
+      root.clear();
+
+      if (!initialValue) {
+        const p = $createParagraphNode();
+        root.append(p);
+        return;
+      }
+
+      if (typeof initialValue === 'string' && initialValue.trim().startsWith('{')) {
+        try {
+          const parsed = editor.parseEditorState(initialValue);
+          editor.setEditorState(parsed);
+          return;
+        } catch {
+          // Si no es JSON válido de Lexical, se trata como texto plano
+        }
+      }
+
+      const lines = String(initialValue).split('\n');
+      for (const line of lines) {
+        const p = $createParagraphNode();
+        if (line) {
+          p.append($createTextNode(line));
+        }
+        root.append(p);
+      }
+    });
+  }, [editor, initialValue]);
+
+  return null;
 }
 
-async function fetchJsonSafe(url, options = {}) {
-  try {
-    const res = await fetch(url, options);
-    const rawText = await res.text();
-    let data = null;
-    if (rawText) {
-      try {
-        data = JSON.parse(rawText);
-      } catch {
-        data = { rawText };
-      }
-    }
-    return { ok: res.ok, status: res.status, data, error: null };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      data: null,
-      error: err?.message || 'Error de red',
-    };
-  }
+function EditableStatePlugin({ disabled }) {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    editor.setEditable(!disabled);
+  }, [editor, disabled]);
+
+  return null;
+}
+
+function EditorComentariosLexical({
+  editorKey,
+  initialValue = '',
+  placeholder,
+  disabled = false,
+  minHeightClass = 'min-h-[84px]',
+  maxLength = 2000,
+  onChangeText,
+}) {
+  const initialConfig = useMemo(
+    () => ({
+      namespace: `ComentariosLexical-${editorKey}`,
+      theme: LEXICAL_THEME,
+      editable: !disabled,
+      onError(err) {
+        console.error('Lexical error:', err);
+      },
+    }),
+    [editorKey, disabled]
+  );
+
+  const handleChange = useCallback(
+    (editorState) => {
+      editorState.read(() => {
+        const text = $getRoot().getTextContent().slice(0, maxLength);
+        onChangeText?.(text);
+      });
+    },
+    [maxLength, onChangeText]
+  );
+
+  return (
+    <LexicalComposer key={editorKey} initialConfig={initialConfig}>
+      <div className="w-full min-w-0 rounded-lg border border-slate-300 bg-white focus-within:border-amber-500">
+        <div className="relative">
+          <RichTextPlugin
+            contentEditable={
+              <ContentEditable
+                className={`w-full ${minHeightClass} px-3 py-2 text-sm text-slate-900 focus:outline-none`}
+              />
+            }
+            placeholder={
+              <div className="pointer-events-none absolute top-2 left-3 text-sm text-slate-400">
+                {placeholder}
+              </div>
+            }
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+          <HistoryPlugin />
+          <EditableStatePlugin disabled={disabled} />
+          <SeedInitialTextPlugin initialValue={initialValue} />
+          <OnChangePlugin onChange={handleChange} />
+        </div>
+      </div>
+    </LexicalComposer>
+  );
 }
 
 function formatFecha(iso) {
@@ -61,10 +151,11 @@ function construirHilos(comentarios) {
   const respuestasPorPadre = new Map();
 
   for (const c of comentarios) {
-    if (c.padre_id) {
-      const lista = respuestasPorPadre.get(c.padre_id) || [];
+    const padreKey = c.padre_id != null ? String(c.padre_id) : null;
+    if (padreKey) {
+      const lista = respuestasPorPadre.get(padreKey) || [];
       lista.push(c);
-      respuestasPorPadre.set(c.padre_id, lista);
+      respuestasPorPadre.set(padreKey, lista);
     } else {
       raices.push(c);
     }
@@ -74,45 +165,42 @@ function construirHilos(comentarios) {
 }
 
 export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) {
-  const [comentarios, setComentarios] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const dispatch = useDispatch();
+  const poemKey = poemaId != null ? String(poemaId) : '';
+
+  const comentarios = useSelector(
+    (state) => state.comments?.byPoemId?.[poemKey] ?? EMPTY_COMMENTS
+  );
+  const loading = useSelector(
+    (state) => state.comments?.loadingByPoemId?.[poemKey] ?? true
+  );
+  const enviando = useSelector((state) => state.comments?.submitting ?? false);
+  const savingEditId = useSelector((state) => state.comments?.savingEditId ?? null);
+  const deletingId = useSelector((state) => state.comments?.deletingId ?? null);
+  const error = useSelector((state) => state.comments?.error ?? '');
 
   const [nuevoTexto, setNuevoTexto] = useState('');
-  const [responderA, setResponderA] = useState(null); // { id, autor_nombre }
-  const [enviando, setEnviando] = useState(false);
-
+  const [formResetKey, setFormResetKey] = useState(0);
+  const [responderA, setResponderA] = useState(null);
   const [editandoId, setEditandoId] = useState(null);
   const [textoEdicion, setTextoEdicion] = useState('');
-  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
-  const dispatch = useDispatch()
-  const poemCtx = usePoemOptional();
-  const adjustPoemComments = poemCtx?.adjustTotalComentarios;
+  const [valorInicialEdicion, setValorInicialEdicion] = useState('');
 
-  const apiBase = useMemo(() => getApiBaseUrl(), []);
   const usuarioId = Number(usuario?.id ?? usuario?.userId ?? 0) || null;
 
-  const cargarComentarios = useCallback(async () => {
+  useEffect(() => {
     if (!poemaId) return;
-    setLoading(true);
-    setError('');
-
-    const res = await fetchJsonSafe(`${apiBase}/poema/${poemaId}/comentarios`, {
-      cache: 'no-store',
-    });
-
-    if (!res.ok) {
-      setError(res.data?.error || res.error || 'No se pudieron cargar los comentarios.');
-      setComentarios([]);
-    } else {
-      setComentarios(Array.isArray(res.data?.comentarios) ? res.data.comentarios : []);
-    }
-    setLoading(false);
-  }, [apiBase, poemaId]);
+    dispatch(getPoemComments(poemaId));
+  }, [dispatch, poemaId]);
 
   useEffect(() => {
-    cargarComentarios();
-  }, [cargarComentarios]);
+    setResponderA(null);
+    setEditandoId(null);
+    setTextoEdicion('');
+    setValorInicialEdicion('');
+    setNuevoTexto('');
+    setFormResetKey((k) => k + 1);
+  }, [poemKey]);
 
   const puedeGestionar = useCallback(
     (comentario) => {
@@ -124,152 +212,58 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
 
   const handleCrear = async (e) => {
     e.preventDefault();
+
     const texto = nuevoTexto.trim();
-    if (!texto || !poemaId) return;
+    if (!texto || !poemaId || !usuarioId) return;
 
-    if (!usuarioId) {
-      setError('Inicia sesión para publicar un comentario.');
-      return;
+    const action = await dispatch(
+      createPoemComment({
+        poemaId,
+        texto,
+        padreId: responderA?.id ?? null,
+        usuario,
+      })
+    );
+
+    if (createPoemComment.fulfilled.match(action)) {
+      if (!action.payload?.comentario) {
+        dispatch(getPoemComments(poemaId));
+      }
+      setNuevoTexto('');
+      setResponderA(null);
+      setFormResetKey((k) => k + 1);
     }
-
-    setEnviando(true);
-    setError('');
-
-    const body = {
-      comentario: texto,
-      padre_id: responderA?.id ?? null,
-      usuarioId,
-      email: usuario?.email ?? null,
-    };
-
-    const res = await fetchJsonSafe(`${apiBase}/poema/${poemaId}/comentarios`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body),
-    });
-
-    setEnviando(false);
-
-    if (!res.ok) {
-      setError(res.data?.error || res.error || 'No se pudo guardar el comentario.');
-      return;
-    }
-
-    const creado = res.data?.comentario;
-    console.log('creado =',creado)
-    if (creado) {
-      setComentarios((prev) => [
-        ...prev,
-        {
-          ...creado,
-          autor_nombre: creado.autor_nombre || usuario?.nombre || usuario?.name || 'Tú',
-        },
-      ]);
-      dispatch(adjustTotalComments({ poema_id: poemaId, delta: 1 }))
-      adjustPoemComments?.(1);
-    } else {
-      await cargarComentarios();
-    }
-
-    setNuevoTexto('');
-    setResponderA(null);
   };
 
   const iniciarEdicion = (comentario) => {
+    dispatch(clearCommentsError());
     setEditandoId(comentario.id);
     setTextoEdicion(comentario.comentario);
-    setError('');
+    setValorInicialEdicion(comentario.comentario);
   };
 
   const cancelarEdicion = () => {
     setEditandoId(null);
     setTextoEdicion('');
+    setValorInicialEdicion('');
   };
 
   const handleGuardarEdicion = async (comentarioId) => {
     const texto = textoEdicion.trim();
     if (!texto || !poemaId || !usuarioId) return;
 
-    setGuardandoEdicion(true);
-    setError('');
-
-    const res = await fetchJsonSafe(
-      `${apiBase}/poema/${poemaId}/comentarios/${comentarioId}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          comentario: texto,
-          usuarioId,
-          email: usuario?.email ?? null,
-        }),
-      }
+    const action = await dispatch(
+      updatePoemComment({ poemaId, comentarioId, texto, usuario })
     );
 
-    setGuardandoEdicion(false);
-
-    if (!res.ok) {
-      setError(res.data?.error || res.error || 'No se pudo editar el comentario.');
-      return;
+    if (updatePoemComment.fulfilled.match(action)) {
+      cancelarEdicion();
     }
-
-    const actualizado = res.data?.comentario;
-    setComentarios((prev) =>
-      prev.map((c) =>
-        c.id === comentarioId
-          ? {
-              ...c,
-              comentario: actualizado?.comentario ?? texto,
-              actualizado_en: actualizado?.actualizado_en ?? new Date().toISOString(),
-            }
-          : c
-      )
-    );
-    cancelarEdicion();
   };
 
-  const handleBorrar = async (comentarioId) => {
+  const handleBorrar = (comentarioId) => {
     if (!poemaId || !usuarioId) return;
-    setError('');
-
-    const res = await fetchJsonSafe(
-      `${apiBase}/poema/${poemaId}/comentarios/${comentarioId}`,
-      {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          usuarioId,
-          email: usuario?.email ?? null,
-        }),
-      }
-    );
-
-    if (!res.ok) {
-      setError(res.data?.error || res.error || 'No se pudo borrar el comentario.');
-      return;
-    }
-
-    const borradosCount = comentarios.filter(
-      (c) => c.id === comentarioId || c.padre_id === comentarioId
-    ).length;
-
-    setComentarios((prev) =>
-      prev.filter((c) => c.id !== comentarioId && c.padre_id !== comentarioId)
-    );
-
-    if (borradosCount > 0) {
-      const idNum = Number(poemaId) || poemaId;
-      for (let i = 0; i < borradosCount; i += 1) {
-        dispatch(adjustTotalComments({ poema_id: idNum, delta: -1 }));
-      }
-      adjustPoemComments?.(-borradosCount);
-    }
-    setComentarios((prev) =>
-      prev.filter((c) => c.id !== comentarioId && c.padre_id !== comentarioId)
-    );
+    dispatch(deletePoemComment({ poemaId, comentarioId, usuario }));
   };
 
   const { raices, respuestasPorPadre } = useMemo(
@@ -279,8 +273,10 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
 
   const renderItem = (c, esRespuesta = false) => {
     const enEdicion = editandoId === c.id;
+    const guardandoEdicion = savingEditId === c.id;
+    const borrando = deletingId === c.id;
     const gestionable = puedeGestionar(c);
-    const respuestas = respuestasPorPadre.get(c.id) || [];
+    const respuestas = respuestasPorPadre.get(String(c.id)) || [];
 
     return (
       <div
@@ -325,7 +321,8 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
                   <button
                     type="button"
                     onClick={() => handleBorrar(c.id)}
-                    className="rounded p-1 text-rose-600 hover:bg-rose-50"
+                    disabled={borrando}
+                    className="rounded p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                     title="Borrar"
                     aria-label="Borrar comentario"
                   >
@@ -338,12 +335,13 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
 
           {enEdicion ? (
             <div className="mt-2 flex flex-col gap-2">
-              <textarea
-                rows={3}
-                value={textoEdicion}
-                onChange={(e) => setTextoEdicion(e.target.value)}
+              <EditorComentariosLexical
+                editorKey={`edit-${poemKey}-${c.id}`}
+                initialValue={valorInicialEdicion}
+                disabled={guardandoEdicion}
+                minHeightClass="min-h-[76px]"
                 maxLength={2000}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                onChangeText={setTextoEdicion}
               />
               <div className="flex justify-end gap-2">
                 <button
@@ -418,18 +416,17 @@ export default function ComentariosPoema({ poemaId, usuario, esAdmin = false }) 
           </div>
         )}
 
-        <textarea
-          rows={3}
-          value={nuevoTexto}
-          onChange={(e) => setNuevoTexto(e.target.value)}
+        <EditorComentariosLexical
+          editorKey={`nuevo-${poemKey}-${formResetKey}`}
           placeholder={
             usuarioId
               ? 'Escribe un comentario sobre el poema...'
               : 'Inicia sesión para comentar este poema.'
           }
           disabled={!usuarioId || enviando}
+          minHeightClass="min-h-[84px]"
           maxLength={2000}
-          className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none disabled:bg-slate-50"
+          onChangeText={setNuevoTexto}
         />
 
         <div className="flex items-center justify-between text-xs text-slate-500">

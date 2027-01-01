@@ -26,7 +26,6 @@ import {
   setPreserveOpenOnNavigation,
   fetchPoemas,
 } from '@/lib/store/searchSlice';
-import { GraficoQuesitos } from '@/components/Poema/TarjetaPoemaEmocional';
 import BtnComment from '@/components/Btn/BtnComment/BtnComment';
 
 const API_BASE = process.env.NEXT_PUBLIC_ORFEOAPI_URL;
@@ -222,7 +221,7 @@ function VersoAleatorioFila({ poemaId, versoInicial }) {
 
 export default function CustomSearchDropdown() {
   const dispatch = useDispatch();
-const {
+  const {
     query,
     selectedTemas,
     options,
@@ -231,7 +230,6 @@ const {
     criteriaCache,
     globalTotalItems,
     totalCount,
-    needsFetchForFilter,
     loading,
     error,
     open,
@@ -367,7 +365,7 @@ const {
     [criteriaCache]
   );
 
-    const cachedPoemas = useMemo(() => {
+  const cachedPoemas = useMemo(() => {
     if (Array.isArray(allIds) && allIds.length > 0 && poemasById) {
       return allIds.map((id) => poemasById[id]).filter(Boolean);
     }
@@ -407,20 +405,17 @@ const {
     ]
   );
 
-
-
   // Cierra al cambiar de ruta o entrar en un poema
-useEffect(() => {
-  if (prevRouteKeyRef.current !== routeKey) {
-    prevRouteKeyRef.current = routeKey;
-    if (!preserveOpenOnNavigation) {
-      closeDropdown();
-      inputRef.current?.blur();
+  useEffect(() => {
+    if (prevRouteKeyRef.current !== routeKey) {
+      prevRouteKeyRef.current = routeKey;
+      if (!preserveOpenOnNavigation) {
+        closeDropdown();
+        inputRef.current?.blur();
+      }
+      dispatch(setPreserveOpenOnNavigation(false));
     }
-    dispatch(setPreserveOpenOnNavigation(false));
-  }
-}, [routeKey, preserveOpenOnNavigation, closeDropdown, dispatch]);
-
+  }, [routeKey, preserveOpenOnNavigation, closeDropdown, dispatch]);
 
   useEffect(() => {
     return () => {
@@ -451,10 +446,9 @@ useEffect(() => {
     const hasFilter = Boolean(query.trim()) || selectedTemas.length > 0;
     const canFetchMore = cachedMeta ? cachedMeta.hasMore !== false : true;
 
-    // Si ya tenemos al menos PAGE_SIZE coincidencias (o no hay filtro y ya hay opciones), no pedir al abrir
     if (
       matchingCached.length >= PAGE_SIZE ||
-      (!hasFilter && options.length > 0) ||
+      (!hasFilter && cachedPoemas.length > 0) ||
       pageAlreadyInCache ||
       sameCriteriaAlreadyApplied ||
       !canFetchMore
@@ -462,7 +456,6 @@ useEffect(() => {
       return;
     }
 
-    // Si hay filtro y tenemos < PAGE_SIZE (incluyendo 0), pedir la siguiente página disponible
     if (matchingCached.length < PAGE_SIZE && canFetchMore) {
       const nextPage = getNextPageForCriteria(query, selectedTemas);
       startFetch(nextPage, query, selectedTemas, { isPagination: nextPage > 1 });
@@ -477,7 +470,6 @@ useEffect(() => {
     appliedPage,
     criteriaCache,
     cachedPoemas,
-    options.length,
     getNextPageForCriteria,
     startFetch,
   ]);
@@ -508,7 +500,6 @@ useEffect(() => {
     const meta = criteriaCache?.[key];
     const canFetchMore = meta ? meta.hasMore !== false : true;
 
-    // Solo hace fetch si tras filtrar tenemos menos de PAGE_SIZE y el criterio no está agotado
     if (matches.length < PAGE_SIZE && canFetchMore) {
       const nextPage = getNextPageForCriteria(query, nuevosTemas);
       startFetch(nextPage, query, nuevosTemas, { isPagination: nextPage > 1 });
@@ -531,7 +522,7 @@ useEffect(() => {
       error ||
       inFlightSearchKeyRef.current ||
       activePaginationPromiseRef.current ||
-      options.length === 0
+      cachedPoemas.length === 0
     ) {
       return;
     }
@@ -542,10 +533,10 @@ useEffect(() => {
   };
 
   const sortedOptions = useMemo(() => {
-    const list = [...options];
+    const list = [...cachedPoemas];
     if (!sortBy) return list;
     return list.sort((a, b) => (b[sortBy] || 0) - (a[sortBy] || 0));
-  }, [options, sortBy]);
+  }, [cachedPoemas, sortBy]);
 
   useEffect(() => {
     const handlePointerDownOutside = (event) => {
@@ -595,12 +586,12 @@ useEffect(() => {
   const displayTotal = useMemo(() => {
     const key = buildCriteriaKey(query, selectedTemas);
     const metaTotal = criteriaCache?.[key]?.totalItems;
-    if (typeof metaTotal === 'number') return Math.max(options.length, metaTotal);
+    if (typeof metaTotal === 'number') return Math.max(sortedOptions.length, metaTotal);
     if (!query.trim() && selectedTemas.length === 0 && typeof globalTotalItems === 'number') {
-      return Math.max(options.length, globalTotalItems);
+      return Math.max(sortedOptions.length, globalTotalItems);
     }
     return totalCount;
-  }, [query, selectedTemas, criteriaCache, globalTotalItems, options.length, totalCount]);
+  }, [query, selectedTemas, criteriaCache, globalTotalItems, sortedOptions.length, totalCount]);
 
   const isRefreshingFirstPage = loading && page === 1 && sortedOptions.length > 0;
   const isInitialLoadingFirstPage = loading && page === 1 && sortedOptions.length === 0;
@@ -788,7 +779,7 @@ useEffect(() => {
               variant="caption"
               className="inline-flex items-center gap-1 font-bold text-gold bg-gold/10 px-2.5 py-1 rounded-full"
             >
-              {loading ? <CircularProgress size={12} color="inherit" /> : options.length}
+              {loading ? <CircularProgress size={12} color="inherit" /> : sortedOptions.length}
               {' / '}
               {loading ? <CircularProgress size={12} color="inherit" /> : displayTotal}
             </Typography>
@@ -886,7 +877,7 @@ useEffect(() => {
               >
                 {sortedOptions.map((option) => {
                   const totalLikes = Number(option?.total_likes) || 0;
-                  const hasLikes = totalLikes > 0;
+                  const isLiked = Boolean(option?.liked_by_user);
 
                   return (
                     <Box
@@ -976,119 +967,45 @@ useEffect(() => {
                         }}
                         onClick={(e) => e.stopPropagation()}
                       >
+                        <Tooltip
+                          title={
+                            totalLikes === 1
+                              ? '1 me gusta'
+                              : `${totalLikes} me gusta`
+                          }
+                          arrow
+                        >
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-black/10 text-xs font-medium text-onyx/80 select-none">
+                            <i
+                              className={`${
+                                isLiked || totalLikes > 0 ? 'ph-fill text-gold' : 'ph'
+                              } ph-thumbs-up text-sm`}
+                              aria-hidden="true"
+                            />
+                            <span className="tabular-nums font-semibold">
+                              {totalLikes}
+                            </span>
+                          </span>
+                        </Tooltip>
+
                         <span onClick={(e) => e.stopPropagation()}>
                           <BtnComment
                             poemaId={option.poema_id}
                             count={option?.total_comentarios ?? option?.comentarios_count}
-                            href={`/poema/${option.poema_id}#comentarios`}
-                            className="px-2 py-0.5 rounded-full text-xs"
-                            onNavigate={() => {
-                              dispatch(setPreserveOpenOnNavigation(false));
-                              closeDropdown();
-                              inputRef.current?.blur();
-                            }}
+                            href={
+                              option.enlace_poema
+                                ? `${option.enlace_poema}#comentarios`
+                                : undefined
+                            }
+                            fetchOnMount={false}
+                            showLabel={false}
+                            className="px-2 py-1"
                           />
                         </span>
-
-                        <Tooltip
-                          title={totalLikes === 1 ? '1 me gusta' : `${totalLikes} me gusta`}
-                          arrow
-                          enterDelay={120}
-                          leaveDelay={100}
-                          slotProps={{
-                            popper: {
-                              sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
-                            },
-                          }}
-                        >
-                          <Box
-                            component="span"
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium select-none shrink-0 ${
-                              hasLikes
-                                ? 'bg-gold/15 text-onyx border border-gold/40'
-                                : 'text-gray-500 border border-black/10'
-                            }`}
-                          >
-                            <i
-                              className={`${
-                                hasLikes ? 'ph-fill text-gold' : 'ph text-gray-500'
-                              } ph-thumbs-up text-sm shrink-0`}
-                              aria-hidden="true"
-                            />
-                            <span className="tabular-nums font-semibold">{totalLikes}</span>
-                          </Box>
-                        </Tooltip>
-
-                        <Tooltip
-                          title={
-                            <div className="p-1">
-                              <GraficoQuesitos
-                                eco={option.eco}
-                                transgresion={option.transgresion}
-                                katarsis={option.katarsis}
-                                visible={true}
-                                size="md"
-                                mostrarLeyenda={true}
-                              />
-                            </div>
-                          }
-                          arrow
-                          enterDelay={120}
-                          leaveDelay={100}
-                          slotProps={{
-                            tooltip: {
-                              sx: {
-                                bgcolor: 'rgba(255, 255, 255, 0.96)',
-                                color: '#111827',
-                                border: '1px solid rgba(0, 0, 0, 0.12)',
-                                boxShadow: 3,
-                                maxWidth: 'none',
-                              },
-                            },
-                            arrow: {
-                              sx: {
-                                color: 'rgba(255, 255, 255, 0.96)',
-                              },
-                            },
-                            popper: {
-                              sx: { zIndex: (theme) => (theme?.zIndex?.modal ?? 1300) + 200 },
-                            },
-                          }}
-                        >
-                          <span
-                            className="inline-flex items-center shrink-0 "
-                            onMouseDown={(e) => e.stopPropagation()}
-                          >
-                            <GraficoQuesitos
-                              eco={option.eco}
-                              transgresion={option.transgresion}
-                              katarsis={option.katarsis}
-                              size="xs"
-                              mostrarLeyenda={false}
-                            />
-                          </span>
-                        </Tooltip>
                       </Box>
                     </Box>
                   );
                 })}
-
-                {loading && page > 1 && (
-                  <Box
-                    sx={{
-                      p: 2,
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      gap: 1.5,
-                    }}
-                  >
-                    <CircularProgress size={20} sx={{ color: '#D4AF37' }} />
-                    <Typography variant="caption" className="text-gray-500 font-medium">
-                      Cargando más poemas...
-                    </Typography>
-                  </Box>
-                )}
               </Box>
             )}
           </Box>
