@@ -290,7 +290,7 @@ export async function guardarVersionPoemaService({
   const rawVersions = data.versions || data.versiones || [];
 
   return {
-    poemId: data.poemId ?? cleanPoemId,
+    poemId: data.poemId ?? data.poemaId ?? data.id ?? cleanPoemId,
     titulo: data.titulo ?? titulo,
     estado: data.estado,
     hito_vital: savedHito || null,
@@ -392,5 +392,82 @@ export async function publicarPoemaDirectoService({
     ...data,
     hito_vital: savedHito || null,
     temas_clave: composeTemasClave(savedHito, savedTags),
+  };
+}
+
+export async function crearYPublicarPoemaService({
+  userId = 1,
+  email = null,
+  poemId = null,
+  versionId = null,
+  titulo,
+  contenido,
+  editorStateJSON = null,
+  hito_vital = undefined,
+  temas = undefined,
+  temas_clave = undefined,
+  modoDirecto = false,
+  sinVersiones = false,
+}) {
+  let targetPoemId = parsePoemaId(poemId);
+  let targetVersionId = versionId;
+
+  if (!targetPoemId) {
+    const saved = await guardarVersionPoemaService({
+      userId,
+      email,
+      poemId: null,
+      titulo,
+      contenido,
+      editorStateJSON,
+      hito_vital,
+      temas,
+      temas_clave,
+      modoDirecto,
+      sinVersiones,
+    });
+
+    targetPoemId = parsePoemaId(saved?.poemId);
+    if (!targetPoemId) {
+      throw new Error('No se pudo obtener el ID del poema recién creado');
+    }
+
+    targetVersionId =
+      saved?.savedVersion?.id ??
+      saved?.commits?.[0]?.id ??
+      null;
+  }
+
+  if (modoDirecto) {
+    const published = await publicarPoemaDirectoService({
+      userId,
+      email,
+      poemId: targetPoemId,
+      titulo,
+      contenido,
+      editorStateJSON,
+      hito_vital,
+      temas,
+      temas_clave,
+    });
+    return {
+      ...published,
+      poemId: published?.poemId ?? published?.poemaId ?? targetPoemId,
+    };
+  }
+
+  const published = await publicarVersionPoemaService({
+    userId,
+    email,
+    poemId: targetPoemId,
+    versionId: targetVersionId,
+    hito_vital,
+    temas,
+    temas_clave,
+  });
+
+  return {
+    ...published,
+    poemId: published?.poemId ?? published?.poemaId ?? targetPoemId,
   };
 }

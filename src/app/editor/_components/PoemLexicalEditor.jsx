@@ -32,6 +32,7 @@ import {
   guardarVersionPoemaService,
   publicarPoemaDirectoService,
   publicarVersionPoemaService,
+  crearYPublicarPoemaService,
 } from '../_lib/poemEditorService';
 
 import WordInfoModal from './WordInfoModal';
@@ -222,7 +223,7 @@ function WordClickPlugin({ onWordClick }) {
 function parsePoemId(rawId) {
   if (!rawId) return null;
   const str = String(rawId).trim();
-  if (!str) return null;
+  if (!str || str === 'nuevo' || str === 'new') return null;
   const lastSegment = str.split('-').pop();
   const num = Number(lastSegment);
   return Number.isFinite(num) && num > 0 ? num : str;
@@ -267,9 +268,20 @@ function EnterAsLineBreakPlugin() {
   return null;
 }
 
+function EnsureEditablePlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    editor.setEditable(true);
+  }, [editor]);
+
+  return null;
+}
+
 function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded }) {
   const [editor] = useLexicalComposerContext();
   const isApplyingExternalRef = useRef(false);
+  const lastLoadedKeyRef = useRef(null);
 
   useEffect(() => {
     return editor.registerUpdateListener(({ editorState }) => {
@@ -286,22 +298,29 @@ function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded
   useEffect(() => {
     if (!versionToLoad) return;
 
+    const text = getVersionText(versionToLoad);
+    const stateStr = versionToLoad.editor_state
+      ? typeof versionToLoad.editor_state === 'string'
+        ? versionToLoad.editor_state
+        : JSON.stringify(versionToLoad.editor_state)
+      : '';
+    const loadKey = `${versionToLoad.id ?? 'draft'}::${stateStr || text}`;
+
+    if (lastLoadedKeyRef.current === loadKey) return;
+    lastLoadedKeyRef.current = loadKey;
+
     isApplyingExternalRef.current = true;
 
     try {
-      if (versionToLoad.editor_state) {
-        const jsonStr =
-          typeof versionToLoad.editor_state === 'string'
-            ? versionToLoad.editor_state
-            : JSON.stringify(versionToLoad.editor_state);
-        const parsed = editor.parseEditorState(jsonStr);
+      if (stateStr) {
+        const parsed = editor.parseEditorState(stateStr);
         editor.setEditorState(parsed);
       } else {
         editor.update(() => {
           const root = $getRoot();
           root.clear();
 
-          const lines = String(getVersionText(versionToLoad)).split(/\r?\n/);
+          const lines = String(text).split(/\r?\n/);
           const paragraph = $createParagraphNode();
 
           lines.forEach((line, index) => {
@@ -312,7 +331,10 @@ function PoemBridgePlugin({ onTextAndStateChange, versionToLoad, onVersionLoaded
           root.append(paragraph);
         });
       }
+    } catch (err) {
+      console.error('Error aplicando versión en Lexical:', err);
     } finally {
+      editor.setEditable(true);
       requestAnimationFrame(() => {
         isApplyingExternalRef.current = false;
         onVersionLoaded?.();
@@ -347,6 +369,21 @@ function resolverPropiedadPoema(poem, isNewDraft, { userId, autorIds = [] }) {
   return false;
 }
 
+function createEmptyWorkspace(poemId = null) {
+  return {
+    isNewDraft: !poemId,
+    poem: {
+      id: poemId || null,
+      title: 'Poema sin título',
+      titulo: 'Poema sin título',
+      estado: 'borrador',
+      hito_vital: null,
+      temas_clave: [],
+    },
+    commits: [],
+  };
+}
+
 export default function PoemLexicalEditor(props) {
   const { user, initialWorkspace } = props;
   const rawPoemId = props.poemaId ?? props.poemId;
@@ -367,17 +404,7 @@ export default function PoemLexicalEditor(props) {
   );
 
   const [workspace, setWorkspace] = useState(
-    initialWorkspace || {
-      isNewDraft: !resolvedId,
-      poem: {
-        id: resolvedId || null,
-        title: 'Poema sin título',
-        estado: 'borrador',
-        hito_vital: null,
-        temas_clave: [],
-      },
-      commits: [],
-    }
+    () => initialWorkspace || createEmptyWorkspace(resolvedId)
   );
 
   const autorKey = [
@@ -464,6 +491,15 @@ export default function PoemLexicalEditor(props) {
     setStatusNotice(msg);
     if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
     noticeTimeoutRef.current = setTimeout(() => setStatusNotice(''), 3000);
+  }, []);
+
+  const syncEditorUrlToPoemId = useCallback((newId) => {
+    if (typeof window === 'undefined' || !newId) return;
+    const cleanId = encodeURIComponent(String(newId).trim());
+    const targetUrl = `/editor/${cleanId}`;
+    if (window.location.pathname !== targetUrl) {
+      window.history.replaceState(window.history.state, '', targetUrl);
+    }
   }, []);
 
   useEffect(() => () => clearTimeout(noticeTimeoutRef.current), []);
@@ -554,7 +590,21 @@ export default function PoemLexicalEditor(props) {
     let cancelled = false;
 
     async function hydrate() {
-      if (!effectiveUserId && !resolvedId) return;
+      if (!resolvedId) {
+        if (Date.now() - lastSavedAtRef.current < 1500) return;
+        const empty = initialWorkspace || createEmptyWorkspace(null);
+        setWorkspace(empty);
+        setTitle(empty.poem?.title || empty.poem?.titulo || 'Poema sin título');
+        setHitoVital('');
+        setTags([]);
+        setTagInput('');
+        setSelectedCommitId('');
+        setCompareTargetCommit(null);
+        setDraft({ plainText: '', editorStateJSON: null });
+        return;
+      }
+
+      if (!effectiveUserId) return;
 
       try {
         const data = await cargarPoemaEditorService(resolvedId, effectiveUserId, effectiveEmail);
@@ -595,12 +645,14 @@ export default function PoemLexicalEditor(props) {
         setTags(loadedTags);
         setTagInput('');
         setSelectedCommitId(first?.id ? String(first.id) : '');
+        setCompareTargetCommit(null);
         setDraft({
           plainText: initialText,
           editorStateJSON: first?.editor_state ? JSON.stringify(first.editor_state) : null,
         });
         setVersionToLoad(
           first || {
+            id: `poem-${resolvedId}`,
             plain_text: initialText,
             contenido: initialText,
           }
@@ -615,7 +667,7 @@ export default function PoemLexicalEditor(props) {
     return () => {
       cancelled = true;
     };
-  }, [resolvedId, effectiveUserId, effectiveEmail, isAdmin, autorKey, ownerAutorIds, notify]);
+  }, [resolvedId, initialWorkspace, effectiveUserId, effectiveEmail, isAdmin, autorKey, ownerAutorIds, notify]);
 
   const currentPoemId = workspace.poem?.id || resolvedId || null;
   const hasPoemInDb = Boolean(currentPoemId) && !workspace.isNewDraft;
@@ -635,6 +687,17 @@ export default function PoemLexicalEditor(props) {
           Boolean(normalizeHitoVital(hitoVital)) ||
           tags.length > 0;
   }, [draft.plainText, baseText, title, baseTitle, hasPoemInDb, hitoVital, baseHito, tags, baseTags]);
+
+  const canPublish = useMemo(() => {
+    if (!effectiveUserId || isSaving) return false;
+    if (useAdminDirectEdit) return Boolean(currentPoemId);
+    if (currentPoemId && selectedCommitId) return true;
+    return (
+      !currentPoemId &&
+      (draft.plainText.trim().length > 0 ||
+        (title.trim() !== '' && title.trim() !== 'Poema sin título'))
+    );
+  }, [effectiveUserId, isSaving, useAdminDirectEdit, currentPoemId, selectedCommitId, draft.plainText, title]);
 
   const handleTextAndStateChange = useCallback((nextState) => {
     setDraft(nextState);
@@ -672,39 +735,55 @@ export default function PoemLexicalEditor(props) {
   }, [hitoVital, tags, tagInput]);
 
   const handlePublish = async () => {
-    if (!currentPoemId || !effectiveUserId || isSaving) return;
-    if (!useAdminDirectEdit && !selectedCommitId) return;
+    if (!canPublish) return;
 
+    const wasNewPoem = !currentPoemId || Boolean(workspace.isNewDraft);
     const { hitoToSend, tagsToSend, temasClaveToSend } = getFinalMetadataForSubmit();
 
     setIsSaving(true);
     try {
-      const published = useAdminDirectEdit
-        ? await publicarPoemaDirectoService({
+      const published = wasNewPoem
+        ? await crearYPublicarPoemaService({
             userId: effectiveUserId,
             email: effectiveEmail,
             poemId: currentPoemId,
+            versionId: selectedCommitId || null,
             titulo: title,
             contenido: draft.plainText,
             editorStateJSON: draft.editorStateJSON,
             hito_vital: hitoToSend,
             temas: temasClaveToSend,
             temas_clave: temasClaveToSend,
+            modoDirecto: useAdminDirectEdit,
+            sinVersiones: useAdminDirectEdit,
           })
-        : await publicarVersionPoemaService({
-            userId: effectiveUserId,
-            email: effectiveEmail,
-            poemId: currentPoemId,
-            versionId: selectedCommitId,
-            hito_vital: hitoToSend,
-            temas: temasClaveToSend,
-            temas_clave: temasClaveToSend,
-          });
+        : useAdminDirectEdit
+          ? await publicarPoemaDirectoService({
+              userId: effectiveUserId,
+              email: effectiveEmail,
+              poemId: currentPoemId,
+              titulo: title,
+              contenido: draft.plainText,
+              editorStateJSON: draft.editorStateJSON,
+              hito_vital: hitoToSend,
+              temas: temasClaveToSend,
+              temas_clave: temasClaveToSend,
+            })
+          : await publicarVersionPoemaService({
+              userId: effectiveUserId,
+              email: effectiveEmail,
+              poemId: currentPoemId,
+              versionId: selectedCommitId,
+              hito_vital: hitoToSend,
+              temas: temasClaveToSend,
+              temas_clave: temasClaveToSend,
+            });
 
       lastSavedAtRef.current = Date.now();
 
       const nextEstado = published.estado ?? 'publicado';
-      const nextPoemId = published.poemId ?? currentPoemId;
+      const nextPoemId =
+        published.poemId ?? published.poemaId ?? published.id ?? currentPoemId;
       const nextTitle = published.titulo ?? title;
 
       const respSplit = splitTemasClave(
@@ -716,8 +795,13 @@ export default function PoemLexicalEditor(props) {
       const nextTags = normalizeTags(respSplit.tags ?? tagsToSend).filter((t) => t !== nextHito);
       const nextTemasClave = composeTemasClave(nextHito, nextTags, MAX_TAGS);
 
+      const rawList = published.commits || published.versions || [];
+      const nextCommits = useAdminDirectEdit ? [] : rawList.length ? rawList : commits;
+
       setWorkspace((prev) => ({
         ...prev,
+        isNewDraft: false,
+        commits: nextCommits,
         poem: {
           ...prev.poem,
           id: nextPoemId,
@@ -729,15 +813,30 @@ export default function PoemLexicalEditor(props) {
           temas_clave: nextTemasClave,
           version_publicada_id: useAdminDirectEdit
             ? prev.poem?.version_publicada_id
-            : (published.versionPublicada?.id ?? selectedCommitId),
+            : (published.versionPublicada?.id ?? nextCommits[0]?.id ?? selectedCommitId),
         },
       }));
+
+      if (!useAdminDirectEdit && nextCommits[0]?.id) {
+        setSelectedCommitId(String(nextCommits[0].id));
+      }
 
       setTitle(nextTitle);
       setHitoVital(nextHito);
       setTags(nextTags);
       dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
-      notify(useAdminDirectEdit ? 'Poema guardado y publicado' : 'Versión publicada');
+
+      if (wasNewPoem && nextPoemId) {
+        syncEditorUrlToPoemId(nextPoemId);
+      }
+
+      notify(
+        wasNewPoem
+          ? 'Poema creado y publicado'
+          : useAdminDirectEdit
+            ? 'Poema guardado y publicado'
+            : 'Versión publicada'
+      );
     } catch (err) {
       console.error('Error al publicar la versión:', err);
       notify(err?.message || 'Error al publicar');
@@ -752,6 +851,7 @@ export default function PoemLexicalEditor(props) {
       return;
     }
 
+    const wasNewPoem = !currentPoemId || Boolean(workspace.isNewDraft);
     const { hitoToSend, tagsToSend, temasClaveToSend } = getFinalMetadataForSubmit();
 
     setIsSaving(true);
@@ -771,7 +871,7 @@ export default function PoemLexicalEditor(props) {
 
       lastSavedAtRef.current = Date.now();
 
-      const nextPoemId = saved.poemId ?? saved.poemaId ?? currentPoemId;
+      const nextPoemId = saved.poemId ?? saved.poemaId ?? saved.id ?? currentPoemId;
       const nextTitle = saved.titulo ?? title;
       const nextEstado = saved.estado ?? workspace.poem?.estado ?? 'borrador';
 
@@ -812,8 +912,8 @@ export default function PoemLexicalEditor(props) {
 
         dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
 
-        if (typeof window !== 'undefined' && nextPoemId && !currentPoemId) {
-          window.history.replaceState(null, '', `/editor/${nextPoemId}`);
+        if (wasNewPoem && nextPoemId) {
+          syncEditorUrlToPoemId(nextPoemId);
         }
 
         notify('Poema guardado (sin versiones)');
@@ -843,6 +943,7 @@ export default function PoemLexicalEditor(props) {
           ...prev.poem,
           id: nextPoemId,
           title: nextTitle,
+          titulo: nextTitle,
           contenido: syncedText,
           estado: nextEstado,
           hito_vital: nextHito || null,
@@ -860,11 +961,11 @@ export default function PoemLexicalEditor(props) {
 
       dispatch(upsertPoemaEnLista({ id: nextPoemId, titulo: nextTitle, estado: nextEstado }));
 
-      if (typeof window !== 'undefined' && nextPoemId && !currentPoemId) {
-        window.history.replaceState(null, '', `/editor/${nextPoemId}`);
+      if (wasNewPoem && nextPoemId) {
+        syncEditorUrlToPoemId(nextPoemId);
       }
 
-      notify('Versión guardada');
+      notify(wasNewPoem ? 'Borrador creado' : 'Versión guardada');
     } catch (err) {
       console.error('Error al guardar:', err);
       notify(err?.message || 'Error al guardar');
@@ -877,6 +978,7 @@ export default function PoemLexicalEditor(props) {
     () => ({
       namespace: 'PoemLexicalEditor',
       theme: poemTheme,
+      editable: true,
       onError: (error) => console.error('Lexical Error:', error),
     }),
     []
@@ -903,6 +1005,7 @@ export default function PoemLexicalEditor(props) {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 aria-label="Título del poema"
+                placeholder="Título del poema"
                 className="w-full min-w-0 bg-transparent font-semibold text-slate-900 text-base min-h-[38px] focus:outline-none focus:bg-white focus:px-2.5 focus:ring-1 focus:ring-amber-400 rounded"
               />
               {authorLabel && (
@@ -953,203 +1056,190 @@ export default function PoemLexicalEditor(props) {
 
                 <button
                   type="button"
+                  onClick={handleSave}
+                  disabled={!effectiveUserId || isSaving || (!hasChanges && !tagInput.trim())}
+                  className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-40 transition-colors touch-manipulation"
+                >
+                  {hasPoemInDb ? 'Guardar versión' : 'Crear borrador'}
+                </button>
+
+                <button
+                  type="button"
                   onClick={handlePublish}
-                  disabled={!currentPoemId || !selectedCommitId || !effectiveUserId || isSaving}
+                  disabled={!canPublish}
                   className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors touch-manipulation"
                 >
-                  Publicar versión
+                  {currentPoemId ? 'Publicar versión' : 'Crear y publicar'}
                 </button>
               </>
             )}
 
             {useAdminDirectEdit && (
-              <button
-                type="button"
-                onClick={handlePublish}
-                disabled={!currentPoemId || !effectiveUserId || isSaving}
-                className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-amber-600 text-amber-700 hover:bg-amber-50 disabled:opacity-40 transition-colors touch-manipulation"
-              >
-                Guardar y publicar
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={!effectiveUserId || isSaving || (!hasChanges && !tagInput.trim())}
+                  className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors touch-manipulation"
+                >
+                  Guardar
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePublish}
+                  disabled={!canPublish}
+                  className="flex-1 sm:flex-initial min-h-[42px] px-3 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-40 transition-colors touch-manipulation"
+                >
+                  Guardar y publicar
+                </button>
+              </>
             )}
-
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={(!hasChanges && !tagInput.trim()) || !effectiveUserId || isSaving}
-              className="flex-1 sm:flex-initial min-h-[42px] px-4 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center gap-1.5 transition-colors touch-manipulation"
-            >
-              <Check size={14} />
-              {isSaving ? 'Guardando...' : 'Guardar'}
-            </button>
           </div>
         </div>
 
-        {/* Barra de hito vital + tags / temas */}
-        <div className="px-3 sm:px-5 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 mr-1">
-            <Compass size={13} className="text-amber-600" />
-            Hito:
+        {/* Metadatos: Hito vital y etiquetas */}
+        <div className="px-3 sm:px-5 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-col gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 shrink-0">
+              <Compass size={14} className="text-amber-600" />
+              Hito vital
+            </label>
             <select
               value={hitoVital}
-              disabled={isSaving}
               onChange={handleHitoChange}
-              aria-label="Hito vital"
-              className="ml-1 min-h-[30px] px-2.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
+              disabled={isSaving}
+              className="min-h-[34px] px-2.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
               <option value="">Sin hito vital</option>
               {HITOS_VITALES.map((hito) => (
                 <option key={hito} value={hito}>
-                  {hito.charAt(0).toUpperCase() + hito.slice(1)}
+                  {hito}
                 </option>
               ))}
             </select>
-          </label>
 
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 ml-1">
-            <Tag size={13} className="text-amber-600" />
-            Tags:
-          </span>
+            <div className="flex items-center gap-1.5 flex-wrap flex-1">
+              <Tag size={14} className="text-slate-500 shrink-0" />
+              {tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-900"
+                >
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveTag(tag)}
+                    aria-label={`Quitar etiqueta ${tag}`}
+                    className="hover:text-amber-700"
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+              <input
+                type="text"
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={handleTagKeyDown}
+                disabled={isSaving || tags.length >= MAX_TAGS}
+                placeholder={tags.length >= MAX_TAGS ? 'Máximo de etiquetas' : 'Añadir etiqueta...'}
+                className="min-w-[130px] flex-1 bg-transparent text-xs text-slate-800 focus:outline-none py-1"
+              />
+            </div>
+          </div>
 
-          {tags.map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-900 border border-amber-200"
-            >
-              {tag}
-              <button
-                type="button"
-                onClick={() => handleRemoveTag(tag)}
-                aria-label={`Quitar tag ${tag}`}
-                className="text-amber-700 hover:text-amber-950 focus:outline-none"
-              >
-                <X size={12} />
-              </button>
-            </span>
-          ))}
-
-          {tags.length < MAX_TAGS && (
-            <input
-              type="text"
-              value={tagInput}
-              disabled={isSaving}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={handleTagKeyDown}
-              onBlur={() => {
-                if (tagInput.trim()) {
-                  addTagsFromText(tagInput);
-                  setTagInput('');
-                }
-              }}
-              placeholder={tags.length === 0 ? 'Añade temas (Enter o coma)...' : 'Añadir tag...'}
-              aria-label="Añadir tag o tema"
-              className="min-w-[170px] flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 py-1 focus:outline-none"
-            />
+          {statusNotice && (
+            <div className="flex items-center gap-1.5 text-xs text-emerald-700">
+              <Check size={14} />
+              <span>{statusNotice}</span>
+            </div>
           )}
-
-          <span className="text-[11px] text-slate-400 ml-auto">
-            {tags.length}/{MAX_TAGS}
-          </span>
         </div>
 
-        <div className="px-3 sm:px-5 py-2 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-          <div className="flex items-center gap-4 font-medium">
-            <span>Versos: <strong className="text-slate-900">{metrics.verses}</strong></span>
-            <span>Estrofas: <strong className="text-slate-900">{metrics.stanzas}</strong></span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {statusNotice && <span className="text-emerald-700 font-medium">{statusNotice}</span>}
-            <span
-              className={
-                hasChanges || tagInput.trim()
-                  ? 'text-amber-700 font-medium'
-                  : 'text-emerald-700'
-              }
-            >
-              {!effectiveUserId
-                ? 'Sesión no detectada'
-                : !hasPoemInDb
-                ? 'Borrador nuevo'
-                : hasChanges || tagInput.trim()
-                ? useAdminDirectEdit
-                  ? 'Cambios sin guardar (edición directa)'
-                  : 'Cambios sin guardar'
-                : useAdminDirectEdit
-                ? 'Modo admin · Sin versiones'
-                : 'Sincronizado'}
-            </span>
-          </div>
-        </div>
-
+        {/* Editor Lexical */}
         <LexicalComposer initialConfig={initialConfig}>
-          <div className="relative min-h-[300px] sm:min-h-[360px] p-3 sm:p-6">
+          <div className="relative min-h-[320px] px-4 sm:px-6 py-4">
             <RichTextPlugin
               contentEditable={
                 <ContentEditable
                   aria-label="Contenido del poema"
-                  className="min-h-[260px] sm:min-h-[320px] outline-none text-slate-800 leading-relaxed"
+                  className="min-h-[280px] outline-none font-serif text-base leading-relaxed text-slate-800"
                 />
               }
               placeholder={
-                <div className="pointer-events-none absolute top-3 sm:top-6 left-3 sm:left-6 text-slate-400 text-sm select-none">
-                  Escribe tu poema aquí… (doble clic o pulsación larga en una palabra para consultar la RAE)
+                <div className="pointer-events-none select-none absolute top-4 left-4 sm:left-6 font-serif text-base text-slate-400 italic">
+                  Escribe aquí tus versos...
                 </div>
               }
               ErrorBoundary={LexicalErrorBoundary}
             />
             <HistoryPlugin />
+            <EnsureEditablePlugin />
             <EnterAsLineBreakPlugin />
+            <WordClickPlugin onWordClick={handleWordClick} />
             <PoemBridgePlugin
               onTextAndStateChange={handleTextAndStateChange}
               versionToLoad={versionToLoad}
+              onVersionLoaded={() => {}}
             />
-            <WordClickPlugin onWordClick={handleWordClick} />
           </div>
         </LexicalComposer>
-      </div>
 
-      {!useAdminDirectEdit && compareTargetCommit && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Comparativa con {formatVersionLabel(compareTargetCommit, 0, commits.length)}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setCompareTargetCommit(null)}
-              className="text-xs text-slate-500 hover:text-slate-800"
-            >
-              Cerrar diff
-            </button>
-          </div>
-          <div className="space-y-1 text-sm font-mono whitespace-pre-wrap">
-            {verseDiffParts.map((part, idx) => (
-              <div
-                key={idx}
-                className={
-                  part.type === 'added'
-                    ? 'bg-emerald-50 text-emerald-900 px-2 py-0.5 rounded'
-                    : part.type === 'removed'
-                    ? 'bg-rose-50 text-rose-900 line-through px-2 py-0.5 rounded'
-                    : 'text-slate-700 px-2 py-0.5'
-                }
+        {/* Diff de versos */}
+        {!useAdminDirectEdit && compareTargetCommit && (
+          <div className="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-slate-700">
+                Comparando con: {formatVersionLabel(compareTargetCommit, 0, commits.length)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCompareTargetCommit(null)}
+                className="text-xs text-slate-500 hover:text-slate-800"
               >
-                {part.value}
-              </div>
-            ))}
+                Cerrar
+              </button>
+            </div>
+            <div className="space-y-1 text-xs font-mono max-h-48 overflow-y-auto">
+              {verseDiffParts.map((part, idx) => (
+                <div
+                  key={idx}
+                  className={
+                    part.type === 'added'
+                      ? 'bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded'
+                      : part.type === 'removed'
+                        ? 'bg-rose-50 text-rose-800 px-2 py-0.5 rounded line-through'
+                        : 'text-slate-600 px-2 py-0.5'
+                  }
+                >
+                  {part.text}
+                </div>
+              ))}
+            </div>
           </div>
+        )}
+
+        {/* Métricas */}
+        <div className="px-4 sm:px-6 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-4">
+            <span>Versos: <strong>{metrics?.verses ?? 0}</strong></span>
+            <span>Palabras: <strong>{metrics?.words ?? 0}</strong></span>
+            <span>Caracteres: <strong>{metrics?.characters ?? draft.plainText.length}</strong></span>
+          </div>
+          <span className="text-[11px] text-slate-400">
+            Doble clic (o pulsación larga) en una palabra para consultar su definición
+          </span>
         </div>
-      )}
+      </div>
 
       <WordInfoModal
         isOpen={wordModal.isOpen}
-        onClose={() => setWordModal((prev) => ({ ...prev, isOpen: false }))}
         palabra={wordModal.palabra}
         rae={wordModal.rae}
         source={wordModal.source}
         loading={wordModal.loading}
         error={wordModal.error}
+        onClose={() => setWordModal((prev) => ({ ...prev, isOpen: false }))}
       />
     </div>
   );
